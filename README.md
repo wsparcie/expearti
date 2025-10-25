@@ -38,7 +38,7 @@ A full-stack application for managing vacation budgets, trip expenses, and parti
 - **Cache**: Redis for session management and caching
 - **Queue**: BullMQ for background job processing
 - **Infrastructure**: Kubernetes with Helm charts for deployment
-- **ERD**: [PostgreSQL Diagram on drawSQL](https://drawsql.app/teams/wsparcie/diagrams/budzetownik/embed)
+- **ERD**: [PostgreSQL Diagram on drawSQL]([https://drawsql.app/teams/wsparcie/diagrams/budzetownik/embed](https://drawsql.app/teams/wsparcie/diagrams/budzetownik))
 
 ## Launch
 
