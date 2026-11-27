@@ -6,11 +6,13 @@ import {
   tripApi,
   expenseApi,
   activityApi,
+  recommendationApi,
   enumUtils,
   Trip,
   Expense,
   Activity,
   Participant,
+  Recommendation,
 } from '@/lib/api'
 import { useRouter } from 'next/router'
 import { formatDate } from '@/lib/utils'
@@ -24,13 +26,6 @@ interface TripStats {
 export default function Dashboard() {
   const router = useRouter()
   const { isAuthenticated, loading, user } = useAuth()
-
-  const recommendations = {
-    nextPlace: '',
-    nextActivity: '',
-    nextFood: '',
-    nextEvent: '',
-  }
 
   const { data: expenses } = useQuery<Expense[]>({
     queryKey: ['expenses'],
@@ -55,6 +50,28 @@ export default function Dashboard() {
     queryFn: () => activityApi.getAll(),
     enabled: isAuthenticated,
   })
+
+  const { data: recommendationsRaw } = useQuery<Recommendation[]>({
+    queryKey: ['recommendations'],
+    queryFn: () => recommendationApi.getAll(),
+    enabled: isAuthenticated,
+    select: (response: Recommendation[] | { data: Recommendation[] }) => {
+      if (Array.isArray(response)) return response
+      if (
+        response &&
+        Array.isArray((response as { data: Recommendation[] }).data)
+      )
+        return (response as { data: Recommendation[] }).data
+      return []
+    },
+  })
+
+  const recList = recommendationsRaw || []
+  const recommendations = {
+    nextPlace: recList.find((r) => r.type === 'place')?.name || '',
+    nextFood: recList.find((r) => r.type === 'food')?.name || '',
+    nextEvent: recList.find((r) => r.type === 'event')?.name || '',
+  }
 
   if (loading) {
     return (
@@ -82,14 +99,14 @@ export default function Dashboard() {
     const end = new Date(trip.endDate)
     const daysLeft = Math.max(
       0,
-      Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+      Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)),
     )
     const tripExpenses = expensesData.filter(
-      (expense: Expense) => expense.tripId === trip.id
+      (expense: Expense) => expense.tripId === trip.id,
     )
     const totalSpent = tripExpenses.reduce(
       (sum: number, expense: Expense) => sum + Number(expense.amount),
-      0
+      0,
     )
     const budgetLeft = (trip.budget || 0) - totalSpent
     return { daysLeft, budgetLeft }
@@ -154,7 +171,7 @@ export default function Dashboard() {
                       <div className="text-sm">
                         {currentActivity?.category
                           ? enumUtils.getActivityCategoryLabel(
-                              currentActivity.category
+                              currentActivity.category,
                             )
                           : 'Unknown'}
                       </div>
@@ -216,12 +233,12 @@ export default function Dashboard() {
                     .filter(
                       (activity: Activity) =>
                         activity.startDate &&
-                        new Date(activity.startDate) > new Date()
+                        new Date(activity.startDate) > new Date(),
                     )
                     .sort(
                       (a: Activity, b: Activity) =>
                         new Date(a.startDate!).getTime() -
-                        new Date(b.startDate!).getTime()
+                        new Date(b.startDate!).getTime(),
                     )
                     .slice(0, 2)
                     .map((activity: Activity) => (
@@ -241,7 +258,7 @@ export default function Dashboard() {
                   {activitiesData.filter(
                     (activity: Activity) =>
                       activity.startDate &&
-                      new Date(activity.startDate) > new Date()
+                      new Date(activity.startDate) > new Date(),
                   ).length === 0 && (
                     <div className="text-sm text-gray-500 italic text-center py-8">
                       No upcoming activities
@@ -272,7 +289,7 @@ export default function Dashboard() {
                       Next Food
                     </label>
                     <div className="text-sm mt-1">
-                      {recommendations?.nextPlace || 'No recommendation'}
+                      {recommendations?.nextFood || 'No recommendation'}
                     </div>
                   </div>
                   <div className="grid grid-cols-2">

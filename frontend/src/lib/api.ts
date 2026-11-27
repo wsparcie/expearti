@@ -379,8 +379,8 @@ export const participantApi = {
       .get(`/participant?include=trips`)
       .then((res) =>
         res.data?.filter((p: Participant) =>
-          p.trips?.some((trip) => trip.id === tripId)
-        )
+          p.trips?.some((trip) => trip.id === tripId),
+        ),
       ),
   addToTrip: async (participantId: number, tripId: number) => {
     const participant = await participantApi.getById(participantId)
@@ -429,7 +429,7 @@ export const tripApi = {
     return api.get(`/trip?include=participants`).then((res) => ({
       ...res,
       data: res.data?.filter((t: Trip) =>
-        t.participants?.some((participant) => participant.id === participantId)
+        t.participants?.some((participant) => participant.id === participantId),
       ),
     }))
   },
@@ -445,7 +445,7 @@ export const tripApi = {
     const trip = await tripApi.getById(tripId)
     const currentparticipantsIds = trip.participantsIds || []
     const newparticipantsIds = currentparticipantsIds.filter(
-      (id: number) => id !== participantId
+      (id: number) => id !== participantId,
     )
 
     return tripApi.update(tripId, { participantsIds: newparticipantsIds })
@@ -539,6 +539,145 @@ export const databaseApi = {
   clearAllData: () => api.post('/database/clear').then((res) => res.data),
 }
 
+export interface Note {
+  id: number
+  title: string
+  content: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateNoteDto {
+  title: string
+  content: string
+}
+
+export type UpdateNoteDto = Partial<CreateNoteDto>
+
+export const noteApi = {
+  getAll: () => api.get('/note').then((res) => res.data),
+  getById: (id: number) => api.get(`/note/${id}`).then((res) => res.data),
+  create: (data: CreateNoteDto) =>
+    api.post('/note', data).then((res) => res.data),
+  update: (id: number, data: UpdateNoteDto) =>
+    api.patch(`/note/${id}`, data).then((res) => res.data),
+  delete: (id: number) => api.delete(`/note/${id}`).then((res) => res.data),
+}
+
+export interface News {
+  id: number
+  title: string
+  content: string
+  publishedAt: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateNewsDto {
+  title: string
+  content: string
+  publishedAt?: string
+}
+
+export type UpdateNewsDto = Partial<CreateNewsDto>
+
+export const newsApi = {
+  getAll: () => api.get('/news').then((res) => res.data),
+  getById: (id: number) => api.get(`/news/${id}`).then((res) => res.data),
+  create: (data: CreateNewsDto) =>
+    api.post('/news', data).then((res) => res.data),
+  update: (id: number, data: UpdateNewsDto) =>
+    api.patch(`/news/${id}`, data).then((res) => res.data),
+  delete: (id: number) => api.delete(`/news/${id}`).then((res) => res.data),
+}
+
+export interface CalendarEvent {
+  id: number
+  title: string
+  description?: string
+  startDate: string
+  endDate: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateCalendarEventDto {
+  title: string
+  description?: string
+  startDate: string
+  endDate: string
+}
+
+export type UpdateCalendarEventDto = Partial<CreateCalendarEventDto>
+
+export const calendarApi = {
+  getAll: () => api.get('/calendar').then((res) => res.data),
+  getById: (id: number) => api.get(`/calendar/${id}`).then((res) => res.data),
+  create: (data: CreateCalendarEventDto) =>
+    api.post('/calendar', data).then((res) => res.data),
+  update: (id: number, data: UpdateCalendarEventDto) =>
+    api.patch(`/calendar/${id}`, data).then((res) => res.data),
+  delete: (id: number) => api.delete(`/calendar/${id}`).then((res) => res.data),
+}
+
+export interface MapLocation {
+  id: number
+  name: string
+  latitude: number
+  longitude: number
+  description?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateMapLocationDto {
+  name: string
+  latitude: number
+  longitude: number
+  description?: string
+}
+
+export type UpdateMapLocationDto = Partial<CreateMapLocationDto>
+
+export const mapApi = {
+  getAll: () => api.get('/map').then((res) => res.data),
+  getById: (id: number) => api.get(`/map/${id}`).then((res) => res.data),
+  create: (data: CreateMapLocationDto) =>
+    api.post('/map', data).then((res) => res.data),
+  update: (id: number, data: UpdateMapLocationDto) =>
+    api.patch(`/map/${id}`, data).then((res) => res.data),
+  delete: (id: number) => api.delete(`/map/${id}`).then((res) => res.data),
+}
+
+export interface Recommendation {
+  id: number
+  type: string
+  name: string
+  description?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateRecommendationDto {
+  type: string
+  name: string
+  description?: string
+}
+
+export type UpdateRecommendationDto = Partial<CreateRecommendationDto>
+
+export const recommendationApi = {
+  getAll: () => api.get('/recommendation').then((res) => res.data),
+  getById: (id: number) =>
+    api.get(`/recommendation/${id}`).then((res) => res.data),
+  create: (data: CreateRecommendationDto) =>
+    api.post('/recommendation', data).then((res) => res.data),
+  update: (id: number, data: UpdateRecommendationDto) =>
+    api.patch(`/recommendation/${id}`, data).then((res) => res.data),
+  delete: (id: number) =>
+    api.delete(`/recommendation/${id}`).then((res) => res.data),
+}
+
 export const tokenManager = {
   setToken: (token: string) => {
     if (typeof window !== 'undefined') {
@@ -602,5 +741,5 @@ api.interceptors.response.use(
     }
 
     throw error
-  }
+  },
 )

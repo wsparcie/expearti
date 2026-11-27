@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-npx prisma migrate deploy
+npx prisma db push
 
 npx prisma db seed
 
