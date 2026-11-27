@@ -1,0 +1,311 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  recommendationApi,
+  tripApi,
+  type Recommendation,
+  type CreateRecommendationDto,
+  type Trip,
+} from '@/lib/api'
+import { useAuth } from '@/components/contexts/AuthContext'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Lightbulb,
+  MapPin,
+  Utensils,
+  Star,
+  Plus,
+  Trash2,
+  Wand2,
+} from 'lucide-react'
+
+const TYPES = [
+  { value: 'place', label: 'Places', icon: MapPin, color: 'text-blue-600' },
+  {
+    value: 'food',
+    label: 'Food & Dining',
+    icon: Utensils,
+    color: 'text-orange-600',
+  },
+  { value: 'event', label: 'Events', icon: Star, color: 'text-purple-600' },
+  { value: 'other', label: 'Other', icon: Lightbulb, color: 'text-gray-600' },
+]
+
+const SUGGESTIONS: Record<string, CreateRecommendationDto[]> = {
+  place: [
+    {
+      type: 'place',
+      name: 'Old Town Walking Tour',
+      description: 'Explore the historic city center on foot',
+    },
+    {
+      type: 'place',
+      name: 'Local Museum',
+      description: 'Learn about regional history and culture',
+    },
+    {
+      type: 'place',
+      name: 'Scenic Viewpoint',
+      description: 'Best panoramic views of the area',
+    },
+  ],
+  food: [
+    {
+      type: 'food',
+      name: 'Traditional Restaurant',
+      description: 'Authentic local cuisine at reasonable prices',
+    },
+    {
+      type: 'food',
+      name: 'Street Food Market',
+      description: 'Try local snacks and street food',
+    },
+    {
+      type: 'food',
+      name: 'Rooftop Café',
+      description: 'Great views with coffee and light meals',
+    },
+  ],
+  event: [
+    {
+      type: 'event',
+      name: 'Local Cultural Festival',
+      description: 'Seasonal event showcasing local arts',
+    },
+    {
+      type: 'event',
+      name: 'Guided Boat Tour',
+      description: 'See the city from the water',
+    },
+    {
+      type: 'event',
+      name: 'Evening Concert',
+      description: 'Live music in the city center',
+    },
+  ],
+}
+
+export default function PlanWithAIPage() {
+  const { isAuthenticated } = useAuth()
+  const queryClient = useQueryClient()
+  const [activeType, setActiveType] = useState('place')
+  const [form, setForm] = useState<CreateRecommendationDto>({
+    type: 'place',
+    name: '',
+    description: '',
+  })
+  const [showForm, setShowForm] = useState(false)
+
+  const { data: trips = [] } = useQuery<Trip[]>({
+    queryKey: ['trips'],
+    queryFn: () => tripApi.getAll(),
+    enabled: isAuthenticated,
+  })
+
+  const { data: recommendations = [], isLoading } = useQuery<Recommendation[]>({
+    queryKey: ['recommendations'],
+    queryFn: () => recommendationApi.getAll(),
+    enabled: isAuthenticated,
+    select: (response) => {
+      if (Array.isArray(response)) return response
+      if ((response as { data: Recommendation[] }).data)
+        return (response as { data: Recommendation[] }).data
+      return []
+    },
+  })
+
+  const createMutation = useMutation({
+    mutationFn: (data: CreateRecommendationDto) =>
+      recommendationApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      setForm({ type: activeType, name: '', description: '' })
+      setShowForm(false)
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => recommendationApi.delete(id),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+  })
+
+  const activeRecs = recommendations.filter((r) => r.type === activeType)
+  const activeTripDest = trips.find((t) => !t.isArchived)?.destination
+
+  const handleAddSuggestion = (s: CreateRecommendationDto) => {
+    createMutation.mutate(s)
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+          <Lightbulb className="h-7 w-7 text-indigo-600" />
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Plan with AI</h1>
+            {activeTripDest && (
+              <p className="text-sm text-gray-500">
+                Planning for: {activeTripDest}
+              </p>
+            )}
+          </div>
+        </div>
+        <Button
+          onClick={() => {
+            setShowForm(true)
+            setForm({ type: activeType, name: '', description: '' })
+          }}
+        >
+          <Plus className="h-4 w-4 mr-2" /> Add Recommendation
+        </Button>
+      </div>
+
+      {/* Type tabs */}
+      <div className="flex space-x-2 border-b">
+        {TYPES.map(({ value, label, icon: Icon, color }) => (
+          <button
+            key={value}
+            onClick={() => {
+              setActiveType(value)
+              setShowForm(false)
+            }}
+            className={`flex items-center space-x-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
+              activeType === value
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <Icon className={`h-4 w-4 ${activeType === value ? color : ''}`} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Add form */}
+      {showForm && (
+        <Card className="border-indigo-200 bg-indigo-50">
+          <CardContent className="pt-4 space-y-3">
+            <Input
+              placeholder="Name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+            <Input
+              placeholder="Description (optional)"
+              value={form.description ?? ''}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+            />
+            <div className="flex space-x-2">
+              <Button
+                onClick={() =>
+                  createMutation.mutate({ ...form, type: activeType })
+                }
+                disabled={!form.name.trim() || createMutation.isPending}
+                size="sm"
+              >
+                Save
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowForm(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Your recommendations */}
+        <div className="lg:col-span-2 space-y-3">
+          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
+            Your list
+          </h2>
+          {isLoading ? (
+            <p className="text-gray-400 text-sm">Loading…</p>
+          ) : activeRecs.length === 0 ? (
+            <Card>
+              <CardContent className="py-10 text-center text-gray-400">
+                <p>
+                  No{' '}
+                  {TYPES.find(
+                    (t) => t.value === activeType,
+                  )?.label.toLowerCase()}{' '}
+                  yet.
+                </p>
+                <p className="text-sm mt-1">
+                  Add one manually or pick from the suggestions →
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            activeRecs.map((r) => (
+              <Card key={r.id}>
+                <CardContent className="flex items-start justify-between py-4">
+                  <div>
+                    <p className="font-medium text-gray-900">{r.name}</p>
+                    {r.description && (
+                      <p className="text-sm text-gray-500 mt-0.5">
+                        {r.description}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => deleteMutation.mutate(r.id)}
+                    className="text-gray-400 hover:text-red-500 transition-colors ml-4 shrink-0"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+
+        {/* AI suggestions */}
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide flex items-center space-x-1">
+            <Wand2 className="h-4 w-4" />
+            <span>Suggestions</span>
+          </h2>
+          {(SUGGESTIONS[activeType] ?? []).map((s, i) => (
+            <Card
+              key={i}
+              className="border-dashed hover:border-indigo-300 transition-colors"
+            >
+              <CardContent className="py-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="font-medium text-gray-800 text-sm">
+                      {s.name}
+                    </p>
+                    {s.description && (
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {s.description}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => handleAddSuggestion(s)}
+                    disabled={createMutation.isPending}
+                    className="ml-3 shrink-0 text-indigo-600 hover:text-indigo-800 transition-colors"
+                    title="Add to list"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

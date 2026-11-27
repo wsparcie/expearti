@@ -230,3 +230,49 @@ model Payment {
   @@index([participantId])
   @@index([expenseId])
 }
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(255)
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @default(now()) @db.Timestamptz
+}
+
+model News {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  content     String   @db.Text
+  publishedAt DateTime @default(now()) @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @default(now()) @db.Timestamptz
+}
+
+model CalendarEvent {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  description String?  @db.Text
+  startDate   DateTime @db.Timestamptz
+  endDate     DateTime @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @default(now()) @db.Timestamptz
+}
+
+model MapLocation {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(255)
+  latitude    Decimal  @db.Decimal(10, 6)
+  longitude   Decimal  @db.Decimal(10, 6)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @default(now()) @db.Timestamptz
+}
+
+model Recommendation {
+  id          Int      @id @default(autoincrement())
+  type        String   @db.VarChar(50) // e.g., 'place', 'food', 'event'
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @default(now()) @db.Timestamptz
+}

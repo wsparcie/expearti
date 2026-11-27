@@ -29,6 +29,11 @@ import { TripService } from "./trip/trip.service";
 import { UserController } from "./user/user.controller";
 import { UserModule } from "./user/user.module";
 import { UserService } from "./user/user.service";
+import { NoteModule } from './note/note.module';
+import { NewsModule } from './news/news.module';
+import { MapModule } from './map/map.module';
+import { CalendarModule } from './calendar/calendar.module';
+import { RecommendationModule } from './recommendation/recommendation.module';
 
 @Module({
   imports: [
@@ -53,6 +58,11 @@ import { UserService } from "./user/user.service";
     PaymentModule,
     EmailModule,
     SummaryModule,
+    NoteModule,
+    NewsModule,
+    MapModule,
+    CalendarModule,
+    RecommendationModule,
   ],
   controllers: [
     AppController,
