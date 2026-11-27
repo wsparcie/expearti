@@ -33,7 +33,7 @@ interface AuthContextType {
     email: string,
     username: string,
     password: string,
-    note?: string
+    note?: string,
   ) => Promise<void>
   logout: () => void
   loading: boolean
@@ -41,7 +41,7 @@ interface AuthContextType {
   updateUser: (data: { username?: string; note?: string }) => Promise<void>
   changePassword: (
     currentPassword: string,
-    newPassword: string
+    newPassword: string,
   ) => Promise<void>
 }
 
@@ -68,11 +68,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const token = tokenManager.getToken()
       if (token) {
         try {
-          setLoading(false)
+          // Token format: token_{email}_{timestamp} — extract email by stripping prefix and trailing _<digits>
+          const withoutPrefix = token.startsWith('token_')
+            ? token.slice(6)
+            : token
+          const match = withoutPrefix.match(/^(.+)_\d+$/)
+          const email = match ? match[1] : withoutPrefix
+          if (email) {
+            const userData = await userApi.getByEmail(email)
+            setUser(userData)
+          } else {
+            tokenManager.removeToken()
+          }
         } catch (error) {
           console.error('Token validation failed:', error)
           tokenManager.removeToken()
           setUser(null)
+        } finally {
           setLoading(false)
         }
       } else {
@@ -121,7 +133,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     email: string,
     username: string,
     password: string,
-    note?: string
+    note?: string,
   ): Promise<void> => {
     try {
       setLoading(true)
@@ -186,7 +198,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const changePassword = async (
     currentPassword: string,
-    newPassword: string
+    newPassword: string,
   ): Promise<void> => {
     if (!user) throw new Error('No user logged in')
     try {

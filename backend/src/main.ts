@@ -27,7 +27,8 @@ async function bootstrap() {
         return;
       }
 
-      const localhostPattern = /^https?:\/\/localhost:(50\d{2}|5[1-5]\d{2})$/;
+      const localhostPattern =
+        /^https?:\/\/(localhost|127\.0\.0\.1):(50\d{2}|5[1-5]\d{2})$/;
       const allowedDomains = [
         "http://budzetownik-dev.local",
         "http://budzetownik-prod.local",
@@ -57,6 +58,6 @@ async function bootstrap() {
   const document = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup("api", app, document);
 
-  await app.listen(process.env.PORT ?? 5001);
+  await app.listen(process.env.PORT ?? 5001, "0.0.0.0");
 }
 bootstrap();
