@@ -12,7 +12,6 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { Response } from "express";
 
-import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { Public } from "./public.decorator";
 import { AuthService } from "./auth.service";
 import {
@@ -70,7 +69,7 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: "Account created successfully",
+    description: "Account created; a verification email has been queued",
   })
   @ApiResponse({
     status: 400,
@@ -82,16 +81,13 @@ export class AuthController {
   })
   async signUp(
     @Body() registerDto: RegisterDto,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<ResponseDto> {
-    const tokens = await this.authService.signUp(
+  ): Promise<{ message: string }> {
+    return this.authService.signUp(
       registerDto.email,
       registerDto.username,
       registerDto.password,
       registerDto.note,
     );
-    setAuthCookies(response, tokens);
-    return tokens;
   }
 
   @Public()
@@ -149,15 +145,17 @@ export class AuthController {
     return { message: "Email verified" };
   }
 
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post("resend-verification")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Resend the verification email to the current user" })
+  @ApiOperation({ summary: "Resend the verification email for an account" })
   @ApiResponse({ status: 200, description: "Verification email queued" })
   async resendVerification(
-    @Request() request: { user: UserMetadata },
+    @Body() forgotPasswordDto: ForgotPasswordDto,
   ): Promise<{ message: string }> {
-    await this.authService.sendEmailVerification(request.user.email);
-    return { message: "Verification email sent" };
+    await this.authService.resendVerification(forgotPasswordDto.email);
+    return { message: "If the account exists, a verification email has been sent." };
   }
 
   @Public()

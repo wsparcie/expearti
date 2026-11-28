@@ -117,6 +117,11 @@ export class AuthService {
       await this.registerFailedLogin(user, now);
       throw new UnauthorizedException();
     }
+    if (!user.emailVerified) {
+      throw new UnauthorizedException(
+        "Email not verified. Check your inbox for a verification link.",
+      );
+    }
     await this.userService.recordSuccessfulLogin(user.email);
     return this.generateTokens(user.email, user.role);
   }
@@ -146,7 +151,7 @@ export class AuthService {
     username: string | undefined,
     password: string,
     note: string | undefined,
-  ): Promise<ResponseDto> {
+  ): Promise<{ message: string }> {
     const existingUser = await this.userService.findOne(email).catch(() => null);
     if (existingUser != null) {
       if (existingUser.isArchived) {
@@ -160,13 +165,16 @@ export class AuthService {
       password,
       note,
     };
-    const user = await this.userService.create(createUserDto);
+    await this.userService.create(createUserDto);
     try {
-      await this.sendEmailVerification(user.email);
+      await this.sendEmailVerification(email);
     } catch {
       // Registration succeeds even if the mail queue is temporarily down.
     }
-    return this.generateTokens(user.email, user.role);
+    return {
+      message:
+        "Registration successful. Check your email to verify your account.",
+    };
   }
 
   private hashToken(token: string): string {
@@ -222,6 +230,19 @@ export class AuthService {
       subject: "Verify your email",
       text: `Confirm your email address by opening this link:\n\n${link}\n\nThe link expires in 24 hours.`,
     });
+  }
+
+  /**
+   * Resend a verification email for an unverified account. Resolves the same
+   * way whether or not the account exists (no user enumeration), and is a no-op
+   * for already-verified accounts.
+   */
+  async resendVerification(email: string): Promise<void> {
+    const user = await this.userService.findOne(email).catch(() => null);
+    if (user === null || user.emailVerified) {
+      return;
+    }
+    await this.sendEmailVerification(email);
   }
 
   async verifyEmail(token: string): Promise<void> {

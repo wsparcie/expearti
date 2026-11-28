@@ -41,18 +41,23 @@ describe("Auth (e2e)", () => {
     await request(app.getHttpServer()).get("/users/me").expect(401);
   });
 
-  it("registers and the issued token works on /users/me", async () => {
+  it("registers without issuing a token and blocks login until verified", async () => {
     const register = await request(app.getHttpServer())
       .post("/auth/register")
       .send({ email, password, username: "e2e" })
       .expect(201);
-    expect(register.body.token).toBeDefined();
+    expect(register.body.token).toBeUndefined();
+    expect(register.body.message).toBeDefined();
 
-    const me = await request(app.getHttpServer())
-      .get("/users/me")
-      .set("Authorization", `Bearer ${register.body.token}`)
-      .expect(200);
-    expect(me.body.email).toBe(email);
+    await request(app.getHttpServer())
+      .post("/auth/login")
+      .send({ email, password })
+      .expect(401);
+
+    await testPrisma.user.update({
+      where: { email },
+      data: { emailVerified: true },
+    });
   });
 
   it("rejects a wrong password with 401", async () => {
@@ -62,11 +67,17 @@ describe("Auth (e2e)", () => {
       .expect(401);
   });
 
-  it("logs in with the correct password", async () => {
+  it("logs in with the correct password once verified", async () => {
     const login = await request(app.getHttpServer())
       .post("/auth/login")
       .send({ email, password })
       .expect(200);
     expect(login.body.token).toBeDefined();
+
+    const me = await request(app.getHttpServer())
+      .get("/users/me")
+      .set("Authorization", `Bearer ${login.body.token}`)
+      .expect(200);
+    expect(me.body.email).toBe(email);
   });
 });

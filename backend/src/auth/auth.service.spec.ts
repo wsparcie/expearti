@@ -8,7 +8,7 @@ import type { TestingModule } from "@nestjs/testing";
 
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { UserService } from "../user/user.service";
 import { AuthService } from "./auth.service";
 
@@ -34,6 +34,7 @@ const userWithPassword = {
   participantId: null,
   failedLoginAttempts: 0,
   lockedUntil: null,
+  emailVerified: true,
 };
 
 describe("AuthService", () => {
@@ -134,6 +135,18 @@ describe("AuthService", () => {
       await expect(service.signIn("test@imejl.pl", "zle")).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+
+    it("should throw 401 for a valid password on an unverified account", async () => {
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        emailVerified: false,
+      });
+      (compare as jest.Mock).mockResolvedValue(true);
+      await expect(service.signIn("test@imejl.pl", "haslo")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockUserService.recordSuccessfulLogin).not.toHaveBeenCalled();
     });
 
     it("should count a failed attempt", async () => {
@@ -240,6 +253,31 @@ describe("AuthService", () => {
         token: "new-access-token",
         refreshToken: "new-refresh-token",
       });
+    });
+  });
+
+  describe("signUp", () => {
+    it("should create the user and return a message without issuing tokens", async () => {
+      mockUserService.findOne.mockRejectedValue(new Error("not found"));
+      mockUserService.create.mockResolvedValue(userMetadata);
+      mockDatabase.authToken.create.mockResolvedValue({});
+      mockEmailQueue.addAuthEmailJob.mockResolvedValue();
+
+      const result = await service.signUp(
+        "test@imejl.pl",
+        "testowy",
+        "Haslo123!",
+      );
+
+      expect(result).toEqual({ message: expect.any(String) });
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+      expect(mockUserService.create).toHaveBeenCalled();
+    });
+
+    it("should not reveal whether an account exists when resending verification", async () => {
+      mockUserService.findOne.mockRejectedValue(new Error("not found"));
+      await expect(service.resendVerification("ghost@imejl.pl")).resolves.toBeUndefined();
+      expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
     });
   });
 
