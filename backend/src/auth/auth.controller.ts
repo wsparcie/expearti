@@ -5,13 +5,22 @@ import {
   HttpStatus,
   Post,
   Request,
+  Res,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
+import type { Response } from "express";
 
 import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { Public } from "./public.decorator";
 import { AuthService } from "./auth.service";
+import {
+  REFRESH_COOKIE,
+  clearAuthCookies,
+  parseCookie,
+  setAuthCookies,
+} from "./cookies";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RefreshDto } from "./dto/refresh.dto";
@@ -40,8 +49,16 @@ export class AuthController {
     status: 401,
     description: "Invalid credentials or account deactivated",
   })
-  async signIn(@Body() loginDto: LoginDto): Promise<ResponseDto> {
-    return this.authService.signIn(loginDto.email, loginDto.password);
+  async signIn(
+    @Body() loginDto: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ResponseDto> {
+    const tokens = await this.authService.signIn(
+      loginDto.email,
+      loginDto.password,
+    );
+    setAuthCookies(response, tokens);
+    return tokens;
   }
 
   @Public()
@@ -63,13 +80,18 @@ export class AuthController {
     status: 409,
     description: "Account already exists",
   })
-  async signUp(@Body() registerDto: RegisterDto): Promise<ResponseDto> {
-    return this.authService.signUp(
+  async signUp(
+    @Body() registerDto: RegisterDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ResponseDto> {
+    const tokens = await this.authService.signUp(
       registerDto.email,
       registerDto.username,
       registerDto.password,
       registerDto.note,
     );
+    setAuthCookies(response, tokens);
+    return tokens;
   }
 
   @Public()
@@ -87,8 +109,30 @@ export class AuthController {
     status: 401,
     description: "Invalid or expired refresh token",
   })
-  async refresh(@Body() refreshDto: RefreshDto): Promise<ResponseDto> {
-    return this.authService.refresh(refreshDto.refreshToken);
+  async refresh(
+    @Body() refreshDto: RefreshDto,
+    @Request() request: { headers: { cookie?: string } },
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ResponseDto> {
+    const refreshToken =
+      refreshDto.refreshToken ??
+      parseCookie(request.headers.cookie, REFRESH_COOKIE);
+    if (refreshToken === undefined || refreshToken === "") {
+      throw new UnauthorizedException("Missing refresh token");
+    }
+    const tokens = await this.authService.refresh(refreshToken);
+    setAuthCookies(response, tokens);
+    return tokens;
+  }
+
+  @Public()
+  @Post("logout")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Clear the session cookies" })
+  @ApiResponse({ status: 200, description: "Logged out" })
+  logout(@Res({ passthrough: true }) response: Response): { message: string } {
+    clearAuthCookies(response);
+    return { message: "Logged out" };
   }
 
   @Public()

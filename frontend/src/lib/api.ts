@@ -5,6 +5,7 @@ const API_BASE_URL =
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -515,6 +516,7 @@ export const authApi = {
     api.post('/auth/register', data).then((res) => res.data),
   refresh: (refreshToken: string): Promise<AuthResponseDto> =>
     api.post('/auth/refresh', { refreshToken }).then((res) => res.data),
+  logout: () => api.post('/auth/logout').then((res) => res.data),
   verifyEmail: (token: string) =>
     api.post('/auth/verify-email', { token }).then((res) => res.data),
   resendVerification: () =>
@@ -692,87 +694,58 @@ export const recommendationApi = {
     api.delete(`/recommendation/${id}`).then((res) => res.data),
 }
 
+// The session lives in HttpOnly cookies set by the API; page JS never stores
+// or reads the tokens. Remove anything persisted by older app versions.
 export const tokenManager = {
-  setTokens: (token: string, refreshToken?: string) => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('access_token', token)
-      document.cookie = `access_token=${token}; path=/; max-age=${
-        7 * 24 * 60 * 60
-      }; secure; samesite=strict`
-      if (refreshToken) {
-        localStorage.setItem('refresh_token', refreshToken)
-        document.cookie = `refresh_token=${refreshToken}; path=/; max-age=${
-          30 * 24 * 60 * 60
-        }; secure; samesite=strict`
-      }
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`
-    }
-  },
-  getToken: () => {
-    if (typeof window !== 'undefined') {
-      const tokenFromStorage = localStorage.getItem('access_token')
-      if (tokenFromStorage) return tokenFromStorage
-
-      const cookies = document.cookie.split(';')
-      for (const cookie of cookies) {
-        const [name, value] = cookie.trim().split('=')
-        if (name === 'access_token') return value
-      }
-    }
-    return null
-  },
-  getRefreshToken: () => {
-    if (typeof window !== 'undefined') {
-      const fromStorage = localStorage.getItem('refresh_token')
-      if (fromStorage) return fromStorage
-
-      const cookies = document.cookie.split(';')
-      for (const cookie of cookies) {
-        const [name, value] = cookie.trim().split('=')
-        if (name === 'refresh_token') return value
-      }
-    }
-    return null
-  },
-  removeToken: () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('access_token')
-      localStorage.removeItem('refresh_token')
-      document.cookie =
-        'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT'
-      document.cookie =
-        'refresh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT'
-      delete api.defaults.headers.common['Authorization']
-    }
-  },
-  initializeToken: () => {
-    const token = tokenManager.getToken()
-    if (token) {
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`
-    }
+  removeLegacyTokens: () => {
+    if (typeof window === 'undefined') return
+    localStorage.removeItem('access_token')
+    localStorage.removeItem('refresh_token')
+    delete api.defaults.headers.common['Authorization']
   },
 }
 
-tokenManager.initializeToken()
+tokenManager.removeLegacyTokens()
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const status: number | undefined = error.response?.status
+    const config = error.config as
+      | (Record<string, unknown> & { _retry?: boolean; url?: string })
+      | undefined
+    const url = typeof config?.url === 'string' ? config.url : ''
+
+    // One cookie-based refresh attempt for normal API calls.
+    if (
+      status === 401 &&
+      config !== undefined &&
+      config._retry !== true &&
+      !url.includes('/auth/')
+    ) {
+      config._retry = true
+      try {
+        await api.post('/auth/refresh', {})
+        return await api.request(config)
+      } catch {
+        // fall through to the error handling below
+      }
+    }
+
     console.error('API Error:', error.response?.data || error.message)
 
-    if (error.response?.status === 401) {
-      tokenManager.removeToken()
+    if (status === 401 && !url.includes('/users/me')) {
       if (
         typeof window !== 'undefined' &&
         window.location.pathname !== '/auth/login'
       ) {
         window.location.href = '/auth/login'
       }
-    } else if (error.response?.status === 403) {
+    } else if (status === 403) {
       console.error('Access forbidden - insufficient permissions')
-    } else if (error.response?.status === 404) {
+    } else if (status === 404) {
       console.error('Resource not found')
-    } else if (error.response?.status >= 500) {
+    } else if (status !== undefined && status >= 500) {
       console.error('Server error - please try again later')
     }
 
