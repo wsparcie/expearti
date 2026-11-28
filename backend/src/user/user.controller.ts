@@ -1,4 +1,4 @@
-import { Role, User } from "@prisma/client";
+import { Role } from "@prisma/client";
 
 import {
   Body,
@@ -32,13 +32,28 @@ import { UserService } from "./user.service";
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  @Get("me")
+  @ApiOperation({ summary: "Get the currently authenticated user" })
+  @ApiResponse({
+    status: 200,
+    description: "Current user retrieved successfully",
+  })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async findMe(
+    @Request() request: { user: UserMetadata },
+  ): Promise<UserMetadata> {
+    return this.userService.findOneMetadata(request.user.email);
+  }
+
   @Get()
   @ApiOperation({ summary: "Get all users" })
   @ApiResponse({
     status: 200,
     description: "List of users retrieved successfully",
   })
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.TRIPCOORD)
   @ApiBearerAuth("access-token")
   async findAll(): Promise<UserMetadata[]> {
     return this.userService.findAll();
@@ -57,8 +72,8 @@ export class UserController {
     status: 404,
     description: "User not found",
   })
-  async findOne(@Param("email") email: string): Promise<User | null> {
-    return this.userService.findOne(email);
+  async findOne(@Param("email") email: string): Promise<UserMetadata> {
+    return this.userService.findOneMetadata(email);
   }
 
   @Patch(":email")

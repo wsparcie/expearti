@@ -1,3 +1,5 @@
+import { Role } from "@prisma/client";
+
 import {
   Body,
   Controller,
@@ -9,6 +11,7 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 
+import { Roles } from "../auth/roles/role.decorator";
 import { CurrencyService } from "./currency.service";
 import { CreateCurrencyDto } from "./dto/create-currency.dto";
 import { currencyToMetadata } from "./dto/currency-metadata.dto";
@@ -22,6 +25,7 @@ export class CurrencyController {
   constructor(private readonly currencyService: CurrencyService) {}
 
   @Post()
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: "Create a new currency" })
   @ApiResponse({
     status: 201,
@@ -56,6 +60,7 @@ export class CurrencyController {
   }
 
   @Patch(":code")
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: "Update a currency" })
   @ApiResponse({
     status: 200,

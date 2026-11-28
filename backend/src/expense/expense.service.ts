@@ -1,7 +1,9 @@
-import { Expense, Prisma } from "@prisma/client";
+import { Expense, Prisma, Role } from "@prisma/client";
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
+import { OwnershipService } from "../auth/ownership.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyExpenseService } from "../currency/currency-expense.service";
 import { DatabaseService } from "../database/database.service";
 import { CreateExpenseDto } from "./dto/create-expense.dto";
@@ -20,9 +22,28 @@ export class ExpenseService {
   constructor(
     private database: DatabaseService,
     private currencyExpense: CurrencyExpenseService,
+    private ownership: OwnershipService,
   ) {}
 
-  async create(createExpenseDto: CreateExpenseDto) {
+  private isPrivileged(user: UserMetadata): boolean {
+    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
+  }
+
+  private memberWhere(user: UserMetadata): Prisma.ExpenseWhereInput {
+    if (this.isPrivileged(user)) {
+      return {};
+    }
+    return { trip: { participants: { some: { email: user.email } } } };
+  }
+
+  async create(createExpenseDto: CreateExpenseDto, user: UserMetadata) {
+    if (createExpenseDto.tripId === undefined) {
+      if (!this.isPrivileged(user)) {
+        throw new ForbiddenException("Expense must belong to a trip");
+      }
+    } else {
+      await this.ownership.assertTripMember(user, createExpenseDto.tripId);
+    }
     const expense = await this.database.expense.create({
       data: {
         title: createExpenseDto.title,
@@ -42,9 +63,12 @@ export class ExpenseService {
     return this.transformExpense(expense);
   }
 
-  async findAll(options?: ExpenseOptions) {
+  async findAll(options: ExpenseOptions | undefined, user: UserMetadata) {
     const expenses = await this.database.expense.findMany({
-      where: options?.where,
+      where: {
+        ...options?.where,
+        ...this.memberWhere(user),
+      },
       orderBy: options?.orderBy,
       skip: options?.skip,
       take: options?.take,
@@ -59,25 +83,53 @@ export class ExpenseService {
     );
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, user: UserMetadata) {
     const expense = await this.database.expense.findUnique({ where: { id } });
     if (expense === null) {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
+    await this.assertExpenseAccess(user, expense);
     return await this.addCurrencyInfo(this.transformExpense(expense));
   }
 
-  async update(id: number, updateExpenseDto: UpdateExpenseDto) {
-    const expense = await this.database.expense.update({
+  async update(
+    id: number,
+    user: UserMetadata,
+    updateExpenseDto: UpdateExpenseDto,
+  ) {
+    const expense = await this.database.expense.findUnique({ where: { id } });
+    if (expense === null) {
+      throw new NotFoundException(`Expense with id ${String(id)} not found`);
+    }
+    await this.assertExpenseAccess(user, expense);
+    const updated = await this.database.expense.update({
       where: { id },
       data: updateExpenseDto,
     });
-    return await this.addCurrencyInfo(this.transformExpense(expense));
+    return await this.addCurrencyInfo(this.transformExpense(updated));
   }
 
-  async remove(id: number) {
-    const expense = await this.database.expense.delete({ where: { id } });
-    return this.transformExpense(expense);
+  async remove(id: number, user: UserMetadata) {
+    const expense = await this.database.expense.findUnique({ where: { id } });
+    if (expense === null) {
+      throw new NotFoundException(`Expense with id ${String(id)} not found`);
+    }
+    await this.assertExpenseAccess(user, expense);
+    const deleted = await this.database.expense.delete({ where: { id } });
+    return this.transformExpense(deleted);
+  }
+
+  private async assertExpenseAccess(
+    user: UserMetadata,
+    expense: Expense,
+  ): Promise<void> {
+    if (this.isPrivileged(user)) {
+      return;
+    }
+    if (expense.tripId === null) {
+      throw new ForbiddenException("You do not have access to this expense");
+    }
+    await this.ownership.assertTripMember(user, expense.tripId);
   }
 
   private async addCurrencyInfo(

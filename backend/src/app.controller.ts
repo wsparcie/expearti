@@ -1,6 +1,7 @@
 import { Controller, Get, HttpCode } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 
+import { Public } from "./auth/public.decorator";
 import { AppService } from "./app.service";
 
 @Controller("wakacyjne")
@@ -8,6 +9,7 @@ import { AppService } from "./app.service";
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
+  @Public()
   @HttpCode(418)
   @Get("backend")
   @ApiOperation({
@@ -31,6 +33,7 @@ To umiłowanie życia. To właśnie ono sprawia, że dzisiaj na przykład buduj�
     return this.appService.getHello();
   }
 
+  @Public()
   @HttpCode(200)
   @Get("health")
   @ApiOperation({ summary: "Check application health status" })
