@@ -150,7 +150,7 @@ export class AuthService {
     email: string,
     username: string | undefined,
     password: string,
-    note: string | undefined,
+    note?: string,
   ): Promise<{ message: string }> {
     const existingUser = await this.userService.findOne(email).catch(() => null);
     if (existingUser != null) {
