@@ -1,13 +1,24 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Request,
+} from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { Public } from "./public.decorator";
 import { AuthService } from "./auth.service";
+import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RefreshDto } from "./dto/refresh.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { ResponseDto } from "./dto/response.dto";
+import { VerifyEmailDto } from "./dto/verify-email.dto";
 
 @ApiTags("auth")
 @Controller("auth")
@@ -78,5 +89,63 @@ export class AuthController {
   })
   async refresh(@Body() refreshDto: RefreshDto): Promise<ResponseDto> {
     return this.authService.refresh(refreshDto.refreshToken);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post("verify-email")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Verify an email address with a token" })
+  @ApiResponse({ status: 200, description: "Email verified" })
+  @ApiResponse({ status: 400, description: "Invalid or expired token" })
+  async verifyEmail(
+    @Body() verifyEmailDto: VerifyEmailDto,
+  ): Promise<{ message: string }> {
+    await this.authService.verifyEmail(verifyEmailDto.token);
+    return { message: "Email verified" };
+  }
+
+  @Post("resend-verification")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Resend the verification email to the current user" })
+  @ApiResponse({ status: 200, description: "Verification email queued" })
+  async resendVerification(
+    @Request() request: { user: UserMetadata },
+  ): Promise<{ message: string }> {
+    await this.authService.sendEmailVerification(request.user.email);
+    return { message: "Verification email sent" };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post("forgot-password")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Request a password reset email" })
+  @ApiResponse({
+    status: 200,
+    description: "If the account exists, a reset email has been sent",
+  })
+  async forgotPassword(
+    @Body() forgotPasswordDto: ForgotPasswordDto,
+  ): Promise<{ message: string }> {
+    await this.authService.requestPasswordReset(forgotPasswordDto.email);
+    return { message: "If the account exists, a reset email has been sent." };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post("reset-password")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Reset a password with a token" })
+  @ApiResponse({ status: 200, description: "Password reset" })
+  @ApiResponse({ status: 400, description: "Invalid or expired token" })
+  async resetPassword(
+    @Body() resetPasswordDto: ResetPasswordDto,
+  ): Promise<{ message: string }> {
+    await this.authService.resetPassword(
+      resetPasswordDto.token,
+      resetPasswordDto.password,
+    );
+    return { message: "Password reset" };
   }
 }
