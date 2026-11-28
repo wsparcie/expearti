@@ -36,7 +36,7 @@ export class UserService {
     return users.map((user) => userToMetadata(user));
   }
 
-  async findOne(email: string): Promise<User | null> {
+  async findOne(email: string): Promise<User> {
     const user = await this.database.user.findUnique({
       where: { email },
     });

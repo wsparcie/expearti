@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Request,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@nestjs/swagger";
 
 import { AuthGuard } from "../auth/auth.guard";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { QueryParser } from "../parsers/parser";
 import { CreateExpenseDto } from "./dto/create-expense.dto";
 import { ExpenseResponseDto } from "./dto/expense-response.dto";
@@ -45,8 +47,11 @@ export class ExpenseController {
   })
   @UseGuards(AuthGuard)
   @ApiBearerAuth("access-token")
-  async create(@Body() createExpenseDto: CreateExpenseDto) {
-    return this.expenseService.create(createExpenseDto);
+  async create(
+    @Request() request: { user: UserMetadata },
+    @Body() createExpenseDto: CreateExpenseDto,
+  ) {
+    return this.expenseService.create(createExpenseDto, request.user);
   }
 
   @Get()
@@ -67,7 +72,9 @@ export class ExpenseController {
     required: false,
     description: "Order by field:direction [amount:desc, createdAt:asc]",
   })
+  @ApiBearerAuth("access-token")
   async findAll(
+    @Request() request: { user: UserMetadata },
     @Query("skip") skip?: string,
     @Query("take") take?: string,
     @Query("orderBy") orderBy?: string,
@@ -78,11 +85,14 @@ export class ExpenseController {
       orderBy: parsedOrderBy,
     } = QueryParser.parseQueryParameters({ skip, take, orderBy });
 
-    return this.expenseService.findAll({
-      skip: parsedSkip,
-      take: parsedTake,
-      orderBy: parsedOrderBy,
-    });
+    return this.expenseService.findAll(
+      {
+        skip: parsedSkip,
+        take: parsedTake,
+        orderBy: parsedOrderBy,
+      },
+      request.user,
+    );
   }
 
   @Get(":id")
@@ -100,8 +110,12 @@ export class ExpenseController {
     status: 404,
     description: "Expense not found",
   })
-  async findOne(@Param("id", ParseIntPipe) id: number) {
-    return this.expenseService.findOne(id);
+  @ApiBearerAuth("access-token")
+  async findOne(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.expenseService.findOne(id, request.user);
   }
 
   @Patch(":id")
@@ -122,10 +136,11 @@ export class ExpenseController {
   @UseGuards(AuthGuard)
   @ApiBearerAuth("access-token")
   async update(
+    @Request() request: { user: UserMetadata },
     @Param("id", ParseIntPipe) id: number,
     @Body() updateExpenseDto: UpdateExpenseDto,
   ) {
-    return this.expenseService.update(id, updateExpenseDto);
+    return this.expenseService.update(id, request.user, updateExpenseDto);
   }
 
   @Delete(":id")
@@ -144,7 +159,10 @@ export class ExpenseController {
   })
   @UseGuards(AuthGuard)
   @ApiBearerAuth("access-token")
-  async remove(@Param("id", ParseIntPipe) id: number) {
-    return this.expenseService.remove(id);
+  async remove(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.expenseService.remove(id, request.user);
   }
 }

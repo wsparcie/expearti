@@ -12,6 +12,7 @@ import {
   Patch,
   Post,
   Query,
+  Request,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -25,6 +26,7 @@ import {
 import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
 import { RoleGuard } from "../auth/roles/role.guard";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { QueryParser } from "../parsers/parser";
 import { ActivityService } from "./activity.service";
 import { ActivityResponseDto } from "./dto/activity-response.dto";
@@ -50,8 +52,11 @@ export class ActivityController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
-  async create(@Body() createActivityDto: CreateActivityDto) {
-    return this.activityService.create(createActivityDto);
+  async create(
+    @Request() request: { user: UserMetadata },
+    @Body() createActivityDto: CreateActivityDto,
+  ) {
+    return this.activityService.create(createActivityDto, request.user);
   }
 
   @Get()
@@ -72,7 +77,9 @@ export class ActivityController {
     required: false,
     description: "Order by field:direction [amount:desc, createdAt:asc]",
   })
+  @ApiBearerAuth("access-token")
   async findAll(
+    @Request() request: { user: UserMetadata },
     @Query("skip") skip?: string,
     @Query("take") take?: string,
     @Query("orderBy") orderBy?: string,
@@ -83,11 +90,14 @@ export class ActivityController {
       orderBy: parsedOrderBy,
     } = QueryParser.parseQueryParameters({ skip, take, orderBy });
 
-    return this.activityService.findAll({
-      skip: parsedSkip,
-      take: parsedTake,
-      orderBy: parsedOrderBy,
-    });
+    return this.activityService.findAll(
+      {
+        skip: parsedSkip,
+        take: parsedTake,
+        orderBy: parsedOrderBy,
+      },
+      request.user,
+    );
   }
 
   @Get(":id")
@@ -105,8 +115,12 @@ export class ActivityController {
     status: 404,
     description: "Activity not found",
   })
-  async findOne(@Param("id", ParseIntPipe) id: number) {
-    return this.activityService.findOne(id);
+  @ApiBearerAuth("access-token")
+  async findOne(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.activityService.findOne(id, request.user);
   }
 
   @Patch(":id")
@@ -125,12 +139,14 @@ export class ActivityController {
     description: "Activity not found",
   })
   @UseGuards(AuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
   async update(
+    @Request() request: { user: UserMetadata },
     @Param("id", ParseIntPipe) id: number,
     @Body() updateActivityDto: UpdateActivityDto,
   ) {
-    return this.activityService.update(id, updateActivityDto);
+    return this.activityService.update(id, request.user, updateActivityDto);
   }
 
   @Delete(":id")
@@ -150,7 +166,10 @@ export class ActivityController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
-  async remove(@Param("id", ParseIntPipe) id: number) {
-    return this.activityService.remove(id);
+  async remove(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.activityService.remove(id, request.user);
   }
 }
