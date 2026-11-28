@@ -89,7 +89,8 @@ const SUGGESTIONS: Record<string, CreateRecommendationDto[]> = {
 }
 
 export default function PlanWithAIPage() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
   const queryClient = useQueryClient()
   const [activeType, setActiveType] = useState('place')
   const [form, setForm] = useState<CreateRecommendationDto>({
@@ -152,14 +153,14 @@ export default function PlanWithAIPage() {
               </p> : null}
           </div>
         </div>
-        <Button
+        {isAdmin ? <Button
           onClick={() => {
             setShowForm(true)
             setForm({ type: activeType, name: '', description: '' })
           }}
         >
           <Plus className="h-4 w-4 mr-2" /> Add Recommendation
-        </Button>
+        </Button> : null}
       </div>
 
       {/* Type tabs */}
@@ -184,7 +185,7 @@ export default function PlanWithAIPage() {
       </div>
 
       {/* Add form */}
-      {showForm ? <Card className="border-indigo-200 bg-indigo-50">
+      {isAdmin && showForm ? <Card className="border-indigo-200 bg-indigo-50">
           <CardContent className="pt-4 space-y-3">
             <Input
               placeholder="Name"
@@ -252,12 +253,12 @@ export default function PlanWithAIPage() {
                         {r.description}
                       </p> : null}
                   </div>
-                  <button
+                  {isAdmin ? <button
                     onClick={() => { deleteMutation.mutate(r.id); }}
                     className="text-gray-400 hover:text-red-500 transition-colors ml-4 shrink-0"
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </button> : null}
                 </CardContent>
               </Card>
             ))
@@ -285,14 +286,14 @@ export default function PlanWithAIPage() {
                         {s.description}
                       </p> : null}
                   </div>
-                  <button
+                  {isAdmin ? <button
                     onClick={() => { handleAddSuggestion(s); }}
                     disabled={createMutation.isPending}
                     className="ml-3 shrink-0 text-indigo-600 hover:text-indigo-800 transition-colors"
                     title="Add to list"
                   >
                     <Plus className="h-4 w-4" />
-                  </button>
+                  </button> : null}
                 </div>
               </CardContent>
             </Card>

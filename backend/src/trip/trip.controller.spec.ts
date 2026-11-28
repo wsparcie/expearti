@@ -95,8 +95,11 @@ describe("TripController", () => {
       };
       const mockResult = { id: 1, title: "Wakacje letnie" };
       mockTripService.create.mockResolvedValue(mockResult);
-      const result = await controller.create(createTripDto);
-      expect(mockTripService.create).toHaveBeenCalledWith(createTripDto);
+      const result = await controller.create(request, createTripDto);
+      expect(mockTripService.create).toHaveBeenCalledWith(
+        createTripDto,
+        request.user,
+      );
       expect(result).toBe(mockResult);
     });
   });
