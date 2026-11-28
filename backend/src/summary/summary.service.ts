@@ -1,5 +1,7 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 
+import { OwnershipService } from "../auth/ownership.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
@@ -17,9 +19,14 @@ export class SummaryService {
     private database: DatabaseService,
     private emailQueueService: EmailQueueService,
     private currencyService: CurrencyService,
+    private ownership: OwnershipService,
   ) {}
 
-  async closeTripWithEmail(tripId: number): Promise<TripCloseResponseDto> {
+  async closeTripWithEmail(
+    tripId: number,
+    user: UserMetadata,
+  ): Promise<TripCloseResponseDto> {
+    await this.ownership.assertTripOwner(user, tripId);
     const trip = await this.database.trip.findUnique({
       where: { id: tripId },
       include: {
@@ -83,7 +90,11 @@ export class SummaryService {
     };
   }
 
-  async calculateSummary(tripId: number): Promise<TripSummaryResponseDto> {
+  async calculateSummary(
+    tripId: number,
+    user: UserMetadata,
+  ): Promise<TripSummaryResponseDto> {
+    await this.ownership.assertTripMember(user, tripId);
     const trip = await this.database.trip.findUnique({
       where: { id: tripId },
       include: {
