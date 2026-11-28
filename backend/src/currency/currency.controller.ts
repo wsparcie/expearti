@@ -47,6 +47,16 @@ export class CurrencyController {
     return this.currencyService.findAll();
   }
 
+  @Get("status")
+  @ApiOperation({ summary: "Currency rates freshness (last update / stale flag)" })
+  @ApiResponse({
+    status: 200,
+    description: "Return when the rates were last refreshed and if they are stale",
+  })
+  async getRatesStatus() {
+    return this.currencyService.getRatesStatus();
+  }
+
   @Get(":code")
   @ApiOperation({ summary: "Get a currency" })
   @ApiResponse({
