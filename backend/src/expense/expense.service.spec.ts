@@ -8,6 +8,8 @@ import { OwnershipService } from "../auth/ownership.service";
 import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyExpenseService } from "../currency/currency-expense.service";
 import { DatabaseService } from "../database/database.service";
+import { EmailQueueService } from "../email/email-queue.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import type { CreateExpenseDto } from "./dto/create-expense.dto";
 import type { UpdateExpenseDto } from "./dto/update-expense.dto";
 import { ExpenseService } from "./expense.service";
@@ -20,6 +22,8 @@ const mockDatabaseService = {
     update: jest.fn(),
     delete: jest.fn(),
   },
+  trip: { findUnique: jest.fn() },
+  participant: { findUnique: jest.fn() },
 };
 
 const mockCurrencyExpenseService: Partial<CurrencyExpenseService> = {
@@ -31,6 +35,9 @@ const mockOwnershipService = {
   assertTripMember: jest.fn(),
   assertTripOwner: jest.fn(),
 };
+
+const mockEmailQueue = { addAuthEmailJob: jest.fn() };
+const mockNotifications = { shouldNotify: jest.fn() };
 
 const adminUser: UserMetadata = {
   email: "admin@imejl.pl",
@@ -80,6 +87,14 @@ describe("ExpenseService", () => {
           provide: OwnershipService,
           useValue: mockOwnershipService,
         },
+        {
+          provide: EmailQueueService,
+          useValue: mockEmailQueue,
+        },
+        {
+          provide: NotificationsService,
+          useValue: mockNotifications,
+        },
       ],
     }).compile();
 
@@ -127,6 +142,61 @@ describe("ExpenseService", () => {
       expect(result).toHaveProperty("id", 1);
       expect(result).toHaveProperty("title", createExpenseDto.title);
       expect(result).toHaveProperty("amount", 1200);
+    });
+
+    it("notifies other participants about a new expense", async () => {
+      const dto: CreateExpenseDto = {
+        title: "Taxi",
+        category: ExpenseCategory.TRANSPORT,
+        currency: "PLN",
+        amount: new Decimal(100),
+        participantId: 1,
+        tripId: 1,
+      };
+      mockDatabaseService.expense.create.mockResolvedValue({
+        ...baseExpense,
+        title: "Taxi",
+        tripId: 1,
+        participantId: 1,
+      });
+      mockDatabaseService.trip.findUnique.mockResolvedValue({
+        title: "Trip",
+        participants: [{ email: "other@example.com" }],
+      });
+      mockDatabaseService.participant.findUnique.mockResolvedValue({
+        email: "payer@example.com",
+      });
+      mockNotifications.shouldNotify.mockResolvedValue(true);
+
+      await service.create(dto, adminUser);
+
+      expect(mockEmailQueue.addAuthEmailJob).toHaveBeenCalledWith(
+        expect.objectContaining({ to: "other@example.com" }),
+      );
+    });
+
+    it("does not email participants who opted out", async () => {
+      const dto: CreateExpenseDto = {
+        title: "Taxi",
+        category: ExpenseCategory.TRANSPORT,
+        currency: "PLN",
+        amount: new Decimal(100),
+        tripId: 1,
+      };
+      mockDatabaseService.expense.create.mockResolvedValue({
+        ...baseExpense,
+        tripId: 1,
+        participantId: null,
+      });
+      mockDatabaseService.trip.findUnique.mockResolvedValue({
+        title: "Trip",
+        participants: [{ email: "other@example.com" }],
+      });
+      mockNotifications.shouldNotify.mockResolvedValue(false);
+
+      await service.create(dto, adminUser);
+
+      expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
     });
   });
 

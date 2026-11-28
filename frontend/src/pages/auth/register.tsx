@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { useAuth } from '../../components/contexts/AuthContext'
+import { ErrorBanner, LoadingState } from '../../components/ui/states'
 import {
   Eye,
   EyeOff,
@@ -9,7 +10,6 @@ import {
   Lock,
   User,
   FileText,
-  AlertCircle,
 } from 'lucide-react'
 
 export default function Register() {
@@ -37,8 +37,8 @@ export default function Register() {
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    setFormData((prev) => ({
-      ...prev,
+    setFormData((previous) => ({
+      ...previous,
       [e.target.name]: e.target.value,
     }))
   }
@@ -74,7 +74,7 @@ export default function Register() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <LoadingState />
       </div>
     )
   }
@@ -97,12 +97,9 @@ export default function Register() {
             </p>
           </div>
 
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center space-x-2 text-red-700">
-              <AlertCircle size={20} />
-              <span className="text-sm">{error}</span>
-            </div>
-          )}
+          {error ? <div className="mb-6">
+              <ErrorBanner>{error}</ErrorBanner>
+            </div> : null}
 
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
@@ -179,8 +176,10 @@ export default function Register() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => { setShowPassword(!showPassword); }}
                 >
                   {showPassword ? (
                     <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
@@ -215,8 +214,12 @@ export default function Register() {
                 />
                 <button
                   type="button"
+                  aria-label={
+                    showConfirmPassword ? 'Hide password' : 'Show password'
+                  }
+                  aria-pressed={showConfirmPassword}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  onClick={() => { setShowConfirmPassword(!showConfirmPassword); }}
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />

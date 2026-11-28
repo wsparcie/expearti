@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
-import { Mail, AlertCircle, CheckCircle } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { authApi } from '../../lib/api'
+import { ErrorBanner, SuccessBanner } from '../../components/ui/states'
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
@@ -35,20 +36,14 @@ export default function ForgotPassword() {
           </div>
 
           {sent ? (
-            <div className="p-4 bg-green-50 border border-green-200 rounded-lg flex items-center space-x-2 text-green-700">
-              <CheckCircle size={20} />
-              <span className="text-sm">
-                If an account exists for that email, a reset link has been sent.
-              </span>
-            </div>
+            <SuccessBanner>
+              If an account exists for that email, a reset link has been sent.
+            </SuccessBanner>
           ) : (
             <>
-              {error && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center space-x-2 text-red-700">
-                  <AlertCircle size={20} />
-                  <span className="text-sm">{error}</span>
-                </div>
-              )}
+              {error ? <div className="mb-6">
+                  <ErrorBanner>{error}</ErrorBanner>
+                </div> : null}
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div>
                   <label
@@ -67,7 +62,7 @@ export default function ForgotPassword() {
                       autoComplete="email"
                       required
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => { setEmail(e.target.value); }}
                       className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                       placeholder="Enter your email"
                     />

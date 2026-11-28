@@ -1,15 +1,15 @@
 import type { NextConfig } from 'next'
 
-const isDev = process.env.NODE_ENV !== 'production'
+const isDevelopment = process.env.NODE_ENV !== 'production'
 
 // In development Next/Turbopack needs eval for HMR; production does not.
-const scriptSrc = isDev
+const scriptSource = isDevelopment
   ? "'self' 'unsafe-eval' 'unsafe-inline'"
   : "'self' 'unsafe-inline'"
 
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src ${scriptSrc}`,
+  `script-src ${scriptSource}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self' data:",

@@ -6,13 +6,14 @@ import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import {
   participantApi,
-  type Participant,
-  type CreateParticipantDto,
-  type UpdateParticipantDto,
+  
+  
+  
   ParticipantRole,
   ParticipantSex,
-  enumUtils,
+  enumUtils
 } from '@/lib/api'
+import type {Participant, CreateParticipantDto, UpdateParticipantDto} from '@/lib/api';
 import { Edit2, Trash2, Plus, User, X } from 'lucide-react'
 
 export default function ParticipantsPage() {
@@ -24,11 +25,7 @@ export default function ParticipantsPage() {
     role: ParticipantRole.PARTICIPANT,
     email: '',
     phone: '',
-    address: '',
-    iban: '',
     isAdult: true,
-    dateOfBirth: new Date().toISOString().split('T')[0],
-    placeOfBirth: '',
     sex: ParticipantSex.OTHER,
     note: '',
   })
@@ -37,11 +34,11 @@ export default function ParticipantsPage() {
 
   const { data: participants, isLoading } = useQuery({
     queryKey: ['participants'],
-    queryFn: () => participantApi.getAll(),
+    queryFn: async () => participantApi.getAll(),
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateParticipantDto) => participantApi.create(data),
+    mutationFn: async (data: CreateParticipantDto) => participantApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['participants'] })
       setIsCreating(false)
@@ -50,7 +47,7 @@ export default function ParticipantsPage() {
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: UpdateParticipantDto }) =>
+    mutationFn: async ({ id, data }: { id: number; data: UpdateParticipantDto }) =>
       participantApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['participants'] })
@@ -73,11 +70,7 @@ export default function ParticipantsPage() {
       role: ParticipantRole.PARTICIPANT,
       email: '',
       phone: '',
-      address: '',
-      iban: '',
       isAdult: true,
-      dateOfBirth: new Date().toISOString().split('T')[0],
-      placeOfBirth: '',
       sex: ParticipantSex.OTHER,
       note: '',
     })
@@ -106,11 +99,7 @@ export default function ParticipantsPage() {
       role: participant.role,
       email: participant.email || '',
       phone: participant.phone || '',
-      address: participant.address || '',
-      iban: participant.iban || '',
       isAdult: participant.isAdult,
-      dateOfBirth: participant.dateOfBirth?.split('T')[0] || '',
-      placeOfBirth: participant.placeOfBirth || '',
       sex: participant.sex,
       note: participant.note || '',
     })
@@ -136,7 +125,7 @@ export default function ParticipantsPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Participants</h1>
         <Button
-          onClick={() => setIsCreating(true)}
+          onClick={() => { setIsCreating(true); }}
           disabled={isCreating || editingId !== null}
         >
           <Plus className="h-4 w-4 mr-2" />
@@ -144,8 +133,7 @@ export default function ParticipantsPage() {
         </Button>
       </div>
 
-      {(isCreating || editingId !== null) && (
-        <Card>
+      {(isCreating || editingId !== null) ? <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               {editingId ? 'Edit Participant' : 'Create New Participant'}
@@ -164,7 +152,7 @@ export default function ParticipantsPage() {
                   <Input
                     value={formData.name}
                     onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
+                      { setFormData({ ...formData, name: e.target.value }); }
                     }
                     placeholder="First name"
                     required
@@ -178,7 +166,7 @@ export default function ParticipantsPage() {
                   <Input
                     value={formData.surname}
                     onChange={(e) =>
-                      setFormData({ ...formData, surname: e.target.value })
+                      { setFormData({ ...formData, surname: e.target.value }); }
                     }
                     placeholder="Last name"
                     required
@@ -192,10 +180,10 @@ export default function ParticipantsPage() {
                   <select
                     value={formData.role}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         role: e.target.value as ParticipantRole,
-                      })
+                      }); }
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-md"
                     required
@@ -214,10 +202,10 @@ export default function ParticipantsPage() {
                   <select
                     value={formData.sex}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         sex: e.target.value as ParticipantSex,
-                      })
+                      }); }
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-md"
                     required
@@ -235,7 +223,7 @@ export default function ParticipantsPage() {
                     type="email"
                     value={formData.email}
                     onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
+                      { setFormData({ ...formData, email: e.target.value }); }
                     }
                     placeholder="email@example.com"
                     maxLength={50}
@@ -248,45 +236,10 @@ export default function ParticipantsPage() {
                   <Input
                     value={formData.phone}
                     onChange={(e) =>
-                      setFormData({ ...formData, phone: e.target.value })
+                      { setFormData({ ...formData, phone: e.target.value }); }
                     }
                     placeholder="Phone number"
                     maxLength={25}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Date of Birth
-                  </label>
-                  <Input
-                    type="date"
-                    value={formData.dateOfBirth}
-                    onChange={(e) =>
-                      setFormData({ ...formData, dateOfBirth: e.target.value })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Place of Birth
-                  </label>
-                  <Input
-                    value={formData.placeOfBirth}
-                    onChange={(e) =>
-                      setFormData({ ...formData, placeOfBirth: e.target.value })
-                    }
-                    placeholder="City, Country"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">IBAN</label>
-                  <Input
-                    value={formData.iban}
-                    onChange={(e) =>
-                      setFormData({ ...formData, iban: e.target.value })
-                    }
-                    placeholder="International Bank Account Number"
-                    maxLength={50}
                   />
                 </div>
                 <div>
@@ -295,7 +248,7 @@ export default function ParticipantsPage() {
                       type="checkbox"
                       checked={formData.isAdult}
                       onChange={(e) =>
-                        setFormData({ ...formData, isAdult: e.target.checked })
+                        { setFormData({ ...formData, isAdult: e.target.checked }); }
                       }
                       className="rounded border-gray-300"
                     />
@@ -305,24 +258,11 @@ export default function ParticipantsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">
-                  Address
-                </label>
-                <Input
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                  placeholder="Full address"
-                />
-              </div>
-
-              <div>
                 <label className="block text-sm font-medium mb-1">Notes</label>
                 <textarea
                   value={formData.note}
                   onChange={(e) =>
-                    setFormData({ ...formData, note: e.target.value })
+                    { setFormData({ ...formData, note: e.target.value }); }
                   }
                   placeholder="Additional notes..."
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
@@ -345,8 +285,7 @@ export default function ParticipantsPage() {
               </div>
             </form>
           </CardContent>
-        </Card>
-      )}
+        </Card> : null}
 
       {participantsData.length === 0 && !isCreating && (
         <Card>
@@ -358,7 +297,7 @@ export default function ParticipantsPage() {
             <p className="text-gray-600 mb-4">
               Get started by adding your first participant
             </p>
-            <Button onClick={() => setIsCreating(true)}>
+            <Button onClick={() => { setIsCreating(true); }}>
               <Plus className="h-4 w-4 mr-2" />
               Add Your First Participant
             </Button>
@@ -386,14 +325,14 @@ export default function ParticipantsPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => startEdit(participant)}
+                    onClick={() => { startEdit(participant); }}
                   >
                     <Edit2 className="h-4 w-4" />
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => deleteMutation.mutate(participant.id)}
+                    onClick={() => { deleteMutation.mutate(participant.id); }}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -402,28 +341,22 @@ export default function ParticipantsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2 text-sm">
-                {participant.email && (
-                  <div>
+                {participant.email ? <div>
                     <span className="font-medium">Email:</span>{' '}
                     {participant.email}
-                  </div>
-                )}
-                {participant.phone && (
-                  <div>
+                  </div> : null}
+                {participant.phone ? <div>
                     <span className="font-medium">Phone:</span>{' '}
                     {participant.phone}
-                  </div>
-                )}
+                  </div> : null}
                 <div>
                   <span className="font-medium">Adult:</span>{' '}
                   {participant.isAdult ? 'Yes' : 'No'}
                 </div>
-                {participant.note && (
-                  <div>
+                {participant.note ? <div>
                     <span className="font-medium">Notes:</span>
                     <p className="text-gray-600 mt-1">{participant.note}</p>
-                  </div>
-                )}
+                  </div> : null}
               </div>
               <div className="mt-4 pt-4 border-t">
                 <Link href={`/participants/${participant.id}`}>
