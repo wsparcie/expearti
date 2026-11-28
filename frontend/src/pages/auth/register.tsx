@@ -10,6 +10,7 @@ import {
   Lock,
   User,
   FileText,
+  CheckCircle,
 } from 'lucide-react'
 
 export default function Register() {
@@ -24,6 +25,7 @@ export default function Register() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [registered, setRegistered] = useState(false)
 
   const { register, isAuthenticated, loading } = useAuth()
   const router = useRouter()
@@ -66,6 +68,7 @@ export default function Register() {
         formData.password,
         formData.note || undefined
       )
+      setRegistered(true)
     } catch {
       setIsLoading(false)
     }
@@ -81,6 +84,32 @@ export default function Register() {
 
   if (isAuthenticated) {
     return null
+  }
+
+  if (registered) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 py-12">
+        <div className="max-w-md w-full p-8">
+          <div className="bg-white rounded-2xl shadow-xl p-8 text-center space-y-4">
+            <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
+            <h2 className="text-2xl font-bold text-gray-900">Check your email</h2>
+            <p className="text-sm text-gray-600">
+              We sent a verification link to{' '}
+              <span className="font-medium">{formData.email}</span>. Confirm
+              your address to activate your account, then sign in.
+            </p>
+            <div className="pt-2">
+              <Link
+                href="/auth/login"
+                className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
+              >
+                Go to sign in
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
