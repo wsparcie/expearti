@@ -1,13 +1,18 @@
-import { Controller, Get, HttpCode } from "@nestjs/common";
+import { Controller, Get, HttpCode, HttpStatus, Res } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import type { Response } from "express";
 
 import { Public } from "./auth/public.decorator";
 import { AppService } from "./app.service";
+import { HealthService } from "./common/health.service";
 
 @Controller("wakacyjne")
 @ApiTags("wakacyjne")
 export class AppController {
-  constructor(private readonly appService: AppService) {}
+  constructor(
+    private readonly appService: AppService,
+    private readonly healthService: HealthService,
+  ) {}
 
   @Public()
   @HttpCode(418)
@@ -34,18 +39,21 @@ To umiłowanie życia. To właśnie ono sprawia, że dzisiaj na przykład buduj�
   }
 
   @Public()
-  @HttpCode(200)
   @Get("health")
-  @ApiOperation({ summary: "Check application health status" })
+  @ApiOperation({ summary: "Check application readiness (database + redis)" })
   @ApiResponse({
     status: 200,
-    description: "Health check successful",
+    description: "All dependencies reachable",
   })
-  healthCheck() {
-    return {
-      status: "ok",
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-    };
+  @ApiResponse({
+    status: 503,
+    description: "One or more dependencies are unreachable",
+  })
+  async healthCheck(@Res({ passthrough: true }) response: Response) {
+    const result = await this.healthService.check();
+    response.status(
+      result.status === "ok" ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE,
+    );
+    return result;
   }
 }
