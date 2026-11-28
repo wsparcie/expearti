@@ -261,12 +261,13 @@ describe("AuthService", () => {
       mockUserService.findOne.mockRejectedValue(new Error("not found"));
       mockUserService.create.mockResolvedValue(userMetadata);
       mockDatabase.authToken.create.mockResolvedValue({});
-      mockEmailQueue.addAuthEmailJob.mockResolvedValue();
+      mockEmailQueue.addAuthEmailJob.mockResolvedValue(undefined);
 
       const result = await service.signUp(
         "test@imejl.pl",
         "testowy",
         "Haslo123!",
+        undefined,
       );
 
       expect(result).toEqual({ message: expect.any(String) });
