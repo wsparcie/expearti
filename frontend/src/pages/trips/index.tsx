@@ -51,7 +51,7 @@ export default function TripsPage() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateTripDto) => tripApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trips'] })
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
       setIsCreating(false)
       resetForm()
     },
@@ -61,7 +61,7 @@ export default function TripsPage() {
     mutationFn: async ({ id, data }: { id: number; data: UpdateTripDto }) =>
       tripApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trips'] })
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
       setEditingId(null)
       resetForm()
     },
@@ -70,7 +70,7 @@ export default function TripsPage() {
   const deleteMutation = useMutation({
     mutationFn: tripApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trips'] })
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 

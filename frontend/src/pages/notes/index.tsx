@@ -31,7 +31,7 @@ export default function NotesPage() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateNoteDto) => noteApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
       setIsCreating(false)
       resetForm()
     },
@@ -41,7 +41,7 @@ export default function NotesPage() {
     mutationFn: async ({ id, data }: { id: number; data: CreateNoteDto }) =>
       noteApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
       setEditingId(null)
       resetForm()
     },
@@ -50,7 +50,7 @@ export default function NotesPage() {
   const deleteMutation = useMutation({
     mutationFn: noteApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
     },
   })
 
