@@ -550,6 +550,51 @@ export const userApi = {
     api.delete(`/users/${encodeURIComponent(email)}`).then((res) => res.data),
 }
 
+export interface InvitationPreview {
+  trip: {
+    id: number
+    title: string
+    destination?: string | null
+    startDate?: string | null
+    endDate?: string | null
+  } | null
+  email: string | null
+  role: string
+  expiresAt: string
+}
+
+export const invitationApi = {
+  preview: (token: string): Promise<InvitationPreview> =>
+    api.get(`/invitations/${token}`).then((res) => res.data),
+  accept: (token: string): Promise<{ tripId: number }> =>
+    api.post(`/invitations/${token}/accept`).then((res) => res.data),
+  decline: (token: string): Promise<{ message: string }> =>
+    api.post(`/invitations/${token}/decline`).then((res) => res.data),
+}
+
+export interface TripSummary {
+  tripId: number
+  tripTitle: string
+  totalExpenses: number
+  expensesByCurrency: Record<string, number>
+  participantExpenses: {
+    participantId: number
+    name: string
+    surname: string
+    email: string
+    totalSpent: number
+    expenseCount: number
+  }[]
+  paymentSummary: { from: string; to: string; amount: number }[]
+}
+
+export const summaryApi = {
+  get: (tripId: number): Promise<TripSummary> =>
+    api.get(`/summary/trip/${tripId}`).then((res) => res.data),
+  exportUrl: (tripId: number) =>
+    `${API_BASE_URL}/summary/trip/${tripId}/export`,
+}
+
 export const databaseApi = {
   getStats: () => api.get('/database/stats').then((res) => res.data),
   clearAllData: () => api.post('/database/clear').then((res) => res.data),

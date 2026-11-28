@@ -4,6 +4,7 @@ import {
   tripApi,
   participantApi,
   expenseApi,
+  summaryApi,
   type Trip,
   type Participant,
   type Expense,
@@ -53,6 +54,12 @@ export default function TripDetailPage() {
   const { data: expenses, isLoading: expensesLoading } = useQuery({
     queryKey: ['trip-expenses', id],
     queryFn: () => expenseApi.getByTrip(Number(id)),
+    enabled: !!id,
+  })
+
+  const { data: summary } = useQuery({
+    queryKey: ['trip-summary', id],
+    queryFn: () => summaryApi.get(Number(id)),
     enabled: !!id,
   })
 
@@ -366,6 +373,69 @@ export default function TripDetailPage() {
                     </div>
                   ))}
                 </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <DollarSign size={20} className="text-indigo-500" />
+                Settlement
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {summary ? (
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-sm text-gray-500 mb-2">
+                      Total: {formatCurrency(summary.totalExpenses)} PLN
+                    </p>
+                    {summary.participantExpenses.map((person) => (
+                      <div
+                        key={person.participantId}
+                        className="flex justify-between text-sm py-1"
+                      >
+                        <span className="text-gray-700">
+                          {person.name} {person.surname}
+                        </span>
+                        <span className="font-medium text-gray-900">
+                          {formatCurrency(person.totalSpent)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="border-t pt-3">
+                    <p className="text-sm font-medium text-gray-700 mb-2">
+                      Who pays whom
+                    </p>
+                    {summary.paymentSummary.length === 0 ? (
+                      <p className="text-sm text-gray-500">All settled up.</p>
+                    ) : (
+                      summary.paymentSummary.map((payment, index) => (
+                        <div
+                          key={index}
+                          className="flex justify-between text-sm py-1"
+                        >
+                          <span className="text-gray-700">
+                            {payment.from} → {payment.to}
+                          </span>
+                          <span className="font-medium text-gray-900">
+                            {formatCurrency(payment.amount)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <a
+                    href={summaryApi.exportUrl(Number(id))}
+                    className="inline-block text-sm font-medium text-indigo-600 hover:text-indigo-500"
+                  >
+                    Download CSV
+                  </a>
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500">Loading settlement…</p>
               )}
             </CardContent>
           </Card>

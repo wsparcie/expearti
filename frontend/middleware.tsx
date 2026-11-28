@@ -19,7 +19,8 @@ export function middleware(request: NextRequest) {
     '/auth/forgot-password',
     '/auth/reset-password',
   ]
-  const isPublicRoute = publicRoutes.includes(pathname)
+  const isPublicRoute =
+    publicRoutes.includes(pathname) || pathname.startsWith('/invitations/')
 
   if (!token && !isPublicRoute) {
     const loginUrl = new URL('/auth/login', request.url)
