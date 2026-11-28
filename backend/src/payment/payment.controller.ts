@@ -6,10 +6,18 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Request,
 } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from "@nestjs/swagger";
 
+import { QueryParser } from "../parsers/parser";
 import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { PaymentResponseDto } from "./dto/payment-response.dto";
@@ -38,6 +46,13 @@ export class PaymentController {
 
   @Get()
   @ApiOperation({ summary: "Get all payments" })
+  @ApiQuery({ name: "skip", required: false, type: Number })
+  @ApiQuery({ name: "take", required: false, type: Number })
+  @ApiQuery({
+    name: "orderBy",
+    required: false,
+    description: "Order by field:direction [createdAt:desc, amountPLN:asc]",
+  })
   @ApiResponse({
     status: 200,
     description: "Return all payments.",
@@ -46,8 +61,12 @@ export class PaymentController {
   @ApiBearerAuth("access-token")
   async findAll(
     @Request() request: { user: UserMetadata },
+    @Query("skip") skip?: string,
+    @Query("take") take?: string,
+    @Query("orderBy") orderBy?: string,
   ): Promise<PaymentResponseDto[]> {
-    return this.paymentService.findAll(request.user);
+    const parsed = QueryParser.parseQueryParameters({ skip, take, orderBy });
+    return this.paymentService.findAll(request.user, parsed);
   }
 
   @Get(":id")
