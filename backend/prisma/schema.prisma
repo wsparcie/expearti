@@ -212,6 +212,10 @@ model User {
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime? @db.Timestamptz
 
+  notifyNewExpenses Boolean @default(true)
+  notifySettlement  Boolean @default(true)
+  notifyInvitations Boolean @default(true)
+
   participantId String?
   participant   Participant? @relation(fields: [participantId], references: [email], onDelete: Cascade, onUpdate: Cascade)
   authTokens    AuthToken[]

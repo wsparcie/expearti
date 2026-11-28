@@ -24,12 +24,14 @@ export class EmailProcessor extends WorkerHost {
       return;
     }
 
-    const { to, recipientName, tripSummary } = job.data as EmailJobData;
+    const { to, recipientName, tripSummary, unsubscribeUrl } =
+      job.data as EmailJobData;
     try {
       await this.emailService.sendTripSummaryEmail(
         to,
         recipientName,
         tripSummary,
+        unsubscribeUrl,
       );
     } catch (error) {
       this.logger.error(`Failed to send email to ${to}:`, error);
