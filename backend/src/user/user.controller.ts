@@ -46,6 +46,34 @@ export class UserController {
     return this.userService.findOneMetadata(request.user.email);
   }
 
+  @Get("me/export")
+  @ApiOperation({ summary: "Export the current user's data as JSON" })
+  @ApiResponse({
+    status: 200,
+    description: "Personal data export for the current user",
+  })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async exportMe(@Request() request: { user: UserMetadata }) {
+    return this.userService.exportMyData(request.user.email);
+  }
+
+  @Delete("me")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Delete the current user's account" })
+  @ApiResponse({
+    status: 200,
+    description: "Account deleted; shared trips keep an anonymised participant",
+  })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async deleteMe(
+    @Request() request: { user: UserMetadata },
+  ): Promise<{ message: string }> {
+    await this.userService.deleteMyAccount(request.user.email);
+    return { message: "Account deleted" };
+  }
+
   @Get()
   @ApiOperation({ summary: "Get all users" })
   @ApiResponse({
