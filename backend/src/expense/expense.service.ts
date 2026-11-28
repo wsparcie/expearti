@@ -7,6 +7,8 @@ import { OwnershipService } from "../auth/ownership.service";
 import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyExpenseService } from "../currency/currency-expense.service";
 import { DatabaseService } from "../database/database.service";
+import { EmailQueueService } from "../email/email-queue.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { CreateExpenseDto } from "./dto/create-expense.dto";
 import { ExpenseMetadata } from "./dto/expense-metadata.dto";
 import { UpdateExpenseDto } from "./dto/update-expense.dto";
@@ -24,6 +26,8 @@ export class ExpenseService {
     private database: DatabaseService,
     private currencyExpense: CurrencyExpenseService,
     private ownership: OwnershipService,
+    private emailQueue: EmailQueueService,
+    private notifications: NotificationsService,
   ) {}
 
   private isPrivileged(user: UserMetadata): boolean {
@@ -85,7 +89,59 @@ export class ExpenseService {
       },
     });
 
+    try {
+      await this.notifyNewExpense(expense);
+    } catch {
+      // A failed notification must never fail the expense itself.
+    }
+
     return this.transformExpense(expense);
+  }
+
+  private async notifyNewExpense(expense: Expense): Promise<void> {
+    if (expense.tripId === null) {
+      return;
+    }
+    const trip = await this.database.trip.findUnique({
+      where: { id: expense.tripId },
+      select: {
+        title: true,
+        participants: { select: { email: true } },
+      },
+    });
+    if (trip === null) {
+      return;
+    }
+    const payer =
+      expense.participantId === null
+        ? null
+        : await this.database.participant.findUnique({
+            where: { id: expense.participantId },
+            select: { email: true },
+          });
+    const payerEmail = payer?.email ?? null;
+    const amountText = `${expense.amount?.toString() ?? "?"} ${expense.currency}`;
+    const recipients = trip.participants.filter(
+      (participant) =>
+        participant.email !== null && participant.email !== payerEmail,
+    );
+
+    await Promise.all(
+      recipients.map(async (participant) => {
+        const email = participant.email;
+        if (email === null) {
+          return;
+        }
+        if (!(await this.notifications.shouldNotify(email, "newExpenses"))) {
+          return;
+        }
+        await this.emailQueue.addAuthEmailJob({
+          to: email,
+          subject: `New expense in "${trip.title}"`,
+          text: `A new expense "${expense.title}" (${amountText}) was added to "${trip.title}".`,
+        });
+      }),
+    );
   }
 
   async findAll(options: ExpenseOptions | undefined, user: UserMetadata) {
