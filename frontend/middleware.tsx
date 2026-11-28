@@ -6,6 +6,7 @@ export function middleware(request: NextRequest) {
 
   const token =
     request.cookies.get('access_token')?.value ||
+    request.cookies.get('refresh_token')?.value ||
     request.headers.get('authorization')?.replace('Bearer ', '')
 
   const publicRoutes = [
@@ -14,8 +15,15 @@ export function middleware(request: NextRequest) {
     '/',
     '/auth/login',
     '/auth/register',
+    '/auth/verify-email',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+    '/privacy',
+    '/terms',
+    '/cookies',
   ]
-  const isPublicRoute = publicRoutes.includes(pathname)
+  const isPublicRoute =
+    publicRoutes.includes(pathname) || pathname.startsWith('/invitations/')
 
   if (!token && !isPublicRoute) {
     const loginUrl = new URL('/auth/login', request.url)

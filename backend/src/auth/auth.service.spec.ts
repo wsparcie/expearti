@@ -1,11 +1,13 @@
-import { Role } from "@prisma/client";
-import { compare } from "bcrypt";
+import { AuthTokenType, Role } from "@prisma/client";
+import { compare, hash } from "bcrypt";
 
-import { UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
+import { DatabaseService } from "../database/database.service";
+import { EmailQueueService } from "../email/email-queue.service";
 import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { UserService } from "../user/user.service";
 import { AuthService } from "./auth.service";
@@ -30,6 +32,8 @@ const userWithPassword = {
   password: "hashed-password",
   lastLogin: new Date(),
   participantId: null,
+  failedLoginAttempts: 0,
+  lockedUntil: null,
 };
 
 describe("AuthService", () => {
@@ -45,6 +49,24 @@ describe("AuthService", () => {
     findOne: jest.fn(),
     findOneMetadata: jest.fn(),
     create: jest.fn(),
+    recordSuccessfulLogin: jest.fn(),
+    setFailedLoginAttempts: jest.fn(),
+    lockAccount: jest.fn(),
+  };
+
+  const mockDatabase = {
+    authToken: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    user: {
+      update: jest.fn(),
+    },
+  };
+
+  const mockEmailQueue = {
+    addAuthEmailJob: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -58,6 +80,14 @@ describe("AuthService", () => {
         {
           provide: UserService,
           useValue: mockUserService,
+        },
+        {
+          provide: DatabaseService,
+          useValue: mockDatabase,
+        },
+        {
+          provide: EmailQueueService,
+          useValue: mockEmailQueue,
         },
       ],
     }).compile();
@@ -103,6 +133,57 @@ describe("AuthService", () => {
       (compare as jest.Mock).mockResolvedValue(false);
       await expect(service.signIn("test@imejl.pl", "zle")).rejects.toThrow(
         UnauthorizedException,
+      );
+    });
+
+    it("should count a failed attempt", async () => {
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      (compare as jest.Mock).mockResolvedValue(false);
+      await expect(service.signIn("test@imejl.pl", "zle")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockUserService.setFailedLoginAttempts).toHaveBeenCalledWith(
+        "test@imejl.pl",
+        1,
+      );
+    });
+
+    it("should lock the account after too many failed attempts", async () => {
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        failedLoginAttempts: 4,
+      });
+      (compare as jest.Mock).mockResolvedValue(false);
+      await expect(service.signIn("test@imejl.pl", "zle")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockUserService.lockAccount).toHaveBeenCalledWith(
+        "test@imejl.pl",
+        expect.any(Date),
+      );
+    });
+
+    it("should reject a locked account before checking the password", async () => {
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        lockedUntil: new Date(Date.now() + 60_000),
+      });
+      (compare as jest.Mock).mockClear();
+      await expect(service.signIn("test@imejl.pl", "haslo")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(compare).not.toHaveBeenCalled();
+    });
+
+    it("should reset the counters on a successful login", async () => {
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      (compare as jest.Mock).mockResolvedValue(true);
+      mockJwtService.signAsync
+        .mockResolvedValueOnce("access-token")
+        .mockResolvedValueOnce("refresh-token");
+      await service.signIn("test@imejl.pl", "haslo");
+      expect(mockUserService.recordSuccessfulLogin).toHaveBeenCalledWith(
+        "test@imejl.pl",
       );
     });
   });
@@ -159,6 +240,82 @@ describe("AuthService", () => {
         token: "new-access-token",
         refreshToken: "new-refresh-token",
       });
+    });
+  });
+
+  describe("email verification and password reset", () => {
+    const validRecord = (type: AuthTokenType) => ({
+      id: "tok1",
+      type,
+      tokenHash: "hash",
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      userId: "test@imejl.pl",
+    });
+
+    it("should verify an email with a valid token", async () => {
+      mockDatabase.authToken.findUnique.mockResolvedValue(
+        validRecord(AuthTokenType.EMAIL_VERIFICATION),
+      );
+      await service.verifyEmail("raw-token");
+      expect(mockDatabase.authToken.update).toHaveBeenCalledWith({
+        where: { id: "tok1" },
+        data: { usedAt: expect.any(Date) },
+      });
+      expect(mockDatabase.user.update).toHaveBeenCalledWith({
+        where: { email: "test@imejl.pl" },
+        data: { emailVerified: true },
+      });
+    });
+
+    it("should reject a used or unknown token", async () => {
+      mockDatabase.authToken.findUnique.mockResolvedValue(null);
+      await expect(service.verifyEmail("bad")).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it("should reject an expired token", async () => {
+      mockDatabase.authToken.findUnique.mockResolvedValue({
+        ...validRecord(AuthTokenType.PASSWORD_RESET),
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      await expect(service.resetPassword("t", "NoweHaslo1!")).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it("should reset the password and clear any lockout", async () => {
+      mockDatabase.authToken.findUnique.mockResolvedValue(
+        validRecord(AuthTokenType.PASSWORD_RESET),
+      );
+      (hash as jest.Mock).mockResolvedValue("new-hash");
+      await service.resetPassword("t", "NoweHaslo1!");
+      expect(mockDatabase.user.update).toHaveBeenCalledWith({
+        where: { email: "test@imejl.pl" },
+        data: {
+          password: "new-hash",
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+    });
+
+    it("should not reveal whether an account exists on password reset request", async () => {
+      mockUserService.findOne.mockRejectedValue(new Error("not found"));
+      await expect(
+        service.requestPasswordReset("ghost@imejl.pl"),
+      ).resolves.toBeUndefined();
+      expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
+    });
+
+    it("should queue a reset email for an existing account", async () => {
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      mockDatabase.authToken.create.mockResolvedValue({});
+      await service.requestPasswordReset("test@imejl.pl");
+      expect(mockEmailQueue.addAuthEmailJob).toHaveBeenCalledWith(
+        expect.objectContaining({ to: "test@imejl.pl" }),
+      );
     });
   });
 });

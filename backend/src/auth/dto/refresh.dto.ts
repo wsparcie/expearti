@@ -1,10 +1,12 @@
-import { IsNotEmpty, IsString } from "class-validator";
+import { IsOptional, IsString } from "class-validator";
 
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiPropertyOptional } from "@nestjs/swagger";
 
 export class RefreshDto {
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description: "Refresh token; falls back to the refresh_token cookie",
+  })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  refreshToken: string;
+  refreshToken?: string;
 }

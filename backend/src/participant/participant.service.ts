@@ -1,6 +1,6 @@
-import { Prisma } from "@prisma/client";
+import { ParticipantSex, Prisma } from "@prisma/client";
 
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
 import { CreateParticipantDto } from "./dto/create-participant.dto";
@@ -41,7 +41,7 @@ export class ParticipantService {
 
   async findAll(options?: ParticipantOptions) {
     return this.database.participant.findMany({
-      where: options?.where,
+      where: { isArchived: false, ...options?.where },
       orderBy: options?.orderBy,
       skip: options?.skip,
       take: options?.take,
@@ -83,7 +83,34 @@ export class ParticipantService {
     });
   }
 
+  /**
+   * Deletion path for participants (incl. people without an account). We keep
+   * the row so shared trips/expenses stay consistent, but strip personal data
+   * and archive it out of the lists.
+   */
   async remove(id: number) {
-    return this.database.participant.delete({ where: { id } });
+    const participant = await this.database.participant.findUnique({
+      where: { id },
+    });
+    if (participant === null) {
+      throw new NotFoundException(
+        `Participant with ID ${id.toString()} not found`,
+      );
+    }
+    return this.database.participant.update({
+      where: { id },
+      data: {
+        name: "Deleted",
+        surname: "Participant",
+        phone: null,
+        address: null,
+        iban: null,
+        dateOfBirth: null,
+        placeOfBirth: null,
+        note: null,
+        sex: ParticipantSex.OTHER,
+        isArchived: true,
+      },
+    });
   }
 }

@@ -8,6 +8,7 @@ import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { SummaryService } from "./summary.service";
 
 const mockDatabase = {
@@ -24,6 +25,12 @@ const mockCurrency = {
 const mockOwnership = {
   assertTripMember: jest.fn(),
   assertTripOwner: jest.fn(),
+};
+const mockNotifications = {
+  shouldNotify: jest.fn().mockResolvedValue(true),
+  buildUnsubscribeUrl: jest
+    .fn()
+    .mockResolvedValue("http://example.test/unsubscribe"),
 };
 
 const user: UserMetadata = {
@@ -63,6 +70,7 @@ describe("SummaryService", () => {
         { provide: EmailQueueService, useValue: mockEmailQueue },
         { provide: CurrencyService, useValue: mockCurrency },
         { provide: OwnershipService, useValue: mockOwnership },
+        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 

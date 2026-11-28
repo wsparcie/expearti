@@ -15,9 +15,11 @@ import { CurrencyModule } from "./currency/currency.module";
 import { DatabaseModule } from "./database/database.module";
 import { EmailModule } from "./email/email.module";
 import { ExpenseModule } from "./expense/expense.module";
+import { InvitationModule } from "./invitation/invitation.module";
 import { MapModule } from "./map/map.module";
 import { NewsModule } from "./news/news.module";
 import { NoteModule } from "./note/note.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { ParticipantModule } from "./participant/participant.module";
 import { PaymentModule } from "./payment/payment.module";
 import { RecommendationModule } from "./recommendation/recommendation.module";
@@ -60,6 +62,8 @@ import { UserModule } from "./user/user.module";
     MapModule,
     CalendarModule,
     RecommendationModule,
+    InvitationModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [
