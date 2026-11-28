@@ -25,6 +25,7 @@ export default solvro(
       "@typescript-eslint/require-await": "warn",
       "@typescript-eslint/no-empty-function": "warn",
       "@typescript-eslint/no-shadow": "warn",
+      "@typescript-eslint/no-unsafe-enum-assignment": "warn",
       "unicorn/prevent-abbreviations": "warn",
       "unicorn/filename-case": "warn",
       "unicorn/prefer-number-properties": "warn",
