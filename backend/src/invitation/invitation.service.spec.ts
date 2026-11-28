@@ -14,6 +14,7 @@ import type { TestingModule } from "@nestjs/testing";
 import { OwnershipService } from "../auth/ownership.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { InvitationService } from "./invitation.service";
 
@@ -33,6 +34,7 @@ const mockOwnership = {
   assertTripMember: jest.fn(),
 };
 const mockEmailQueue = { addAuthEmailJob: jest.fn() };
+const mockNotifications = { shouldNotify: jest.fn().mockResolvedValue(true) };
 
 const user: UserMetadata = {
   email: "me@example.com",
@@ -68,6 +70,7 @@ describe("InvitationService", () => {
         { provide: DatabaseService, useValue: mockDatabase },
         { provide: OwnershipService, useValue: mockOwnership },
         { provide: EmailQueueService, useValue: mockEmailQueue },
+        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -93,6 +96,18 @@ describe("InvitationService", () => {
     expect(mockEmailQueue.addAuthEmailJob).toHaveBeenCalledWith(
       expect.objectContaining({ to: "invitee@example.com" }),
     );
+  });
+
+  it("skips the invite email when the recipient opted out", async () => {
+    mockDatabase.trip.findUnique.mockResolvedValue({ id: 1, title: "Trip" });
+    mockDatabase.tripInvitation.create.mockResolvedValue(
+      pendingInvitation({ email: "invitee@example.com" }),
+    );
+    mockNotifications.shouldNotify.mockResolvedValueOnce(false);
+
+    await service.create(1, user, { email: "invitee@example.com" });
+
+    expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
   });
 
   it("rejects accepting an invitation addressed to another email", async () => {
