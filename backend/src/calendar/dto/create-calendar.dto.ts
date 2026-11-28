@@ -1,7 +1,9 @@
 import {
   IsDateString,
+  IsInt,
   IsNotEmpty,
   IsOptional,
+  IsPositive,
   IsString,
   MaxLength,
 } from "class-validator";
@@ -27,4 +29,10 @@ export class CreateCalendarDto {
   @ApiProperty()
   @IsDateString()
   endDate: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  tripId?: number;
 }

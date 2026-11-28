@@ -3,8 +3,8 @@ import { Prisma, Role } from "@prisma/client";
 import { Injectable, NotFoundException } from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { DatabaseService } from "../database/database.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateTripDto } from "./dto/create-trip.dto";
 import { UpdateTripDto } from "./dto/update-trip.dto";
 
@@ -23,8 +23,14 @@ export class TripService {
     private ownership: OwnershipService,
   ) {}
 
-  async create(createTripDto: CreateTripDto) {
+  async create(createTripDto: CreateTripDto, user: UserMetadata) {
     const { participantsIds, expensesIds, ...tripData } = createTripDto;
+    if (participantsIds !== undefined && participantsIds.length > 0) {
+      await this.ownership.assertParticipantsAccessible(user, participantsIds);
+    }
+    if (expensesIds !== undefined && expensesIds.length > 0) {
+      await this.ownership.assertExpensesAccessible(user, expensesIds);
+    }
     return this.database.trip.create({
       data: {
         ...tripData,
@@ -85,6 +91,12 @@ export class TripService {
     }
 
     const { participantsIds, expensesIds, ...tripData } = updateTripDto;
+    if (participantsIds !== undefined && participantsIds.length > 0) {
+      await this.ownership.assertParticipantsAccessible(user, participantsIds);
+    }
+    if (expensesIds !== undefined && expensesIds.length > 0) {
+      await this.ownership.assertExpensesAccessible(user, expensesIds);
+    }
 
     return this.database.trip.update({
       where: { id },

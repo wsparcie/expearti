@@ -4,6 +4,7 @@ import { newsApi   } from '@/lib/api'
 import type {News, CreateNewsDto} from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/components/contexts/AuthContext'
 import { Input } from '@/components/ui/input'
 import {
   Newspaper,
@@ -53,6 +54,8 @@ interface GeoLocation {
 }
 
 export default function NewsPage() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
   const [location, setLocation] = useState<GeoLocation>({})
   const [geoError, setGeoError] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
@@ -268,13 +271,13 @@ export default function NewsPage() {
         </button>
 
         {showManual ? <div className="mt-4 space-y-4">
-            <div className="flex justify-end">
+            {isAdmin ? <div className="flex justify-end">
               <Button size="sm" onClick={() => { setShowAddForm(!showAddForm); }}>
                 <Plus className="h-4 w-4 mr-2" /> Add Article
               </Button>
-            </div>
+            </div> : null}
 
-            {showAddForm ? <Card className="border-indigo-200 bg-indigo-50">
+            {isAdmin && showAddForm ? <Card className="border-indigo-200 bg-indigo-50">
                 <CardContent className="pt-4 space-y-3">
                   <Input
                     placeholder="Title"
@@ -325,12 +328,12 @@ export default function NewsPage() {
                         {item.content}
                       </p>
                     </div>
-                    <button
+                    {isAdmin ? <button
                       onClick={() => { deleteMutation.mutate(item.id); }}
                       className="text-gray-400 hover:text-red-500 shrink-0"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </button> : null}
                   </CardContent>
                 </Card>
               ))
