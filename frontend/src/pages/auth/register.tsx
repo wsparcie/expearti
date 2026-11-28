@@ -32,7 +32,7 @@ export default function Register() {
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      router.push('/dashboard')
+      void router.push('/dashboard')
     }
   }, [isAuthenticated, loading, router])
 

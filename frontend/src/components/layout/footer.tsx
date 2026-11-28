@@ -1,9 +1,6 @@
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 
 export function Footer() {
-  const router = useRouter()
-
   return (
     <footer className="border-t">
       <div className="container mx-auto px-8 py-16">

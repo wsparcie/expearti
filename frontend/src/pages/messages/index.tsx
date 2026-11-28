@@ -49,7 +49,7 @@ function formatTime(iso: string) {
 }
 
 export default function MessagesPage() {
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated } = useAuth()
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Participant | null>(null)
   const [messages, setMessages] = useState<Message[]>([])

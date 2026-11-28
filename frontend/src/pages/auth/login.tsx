@@ -20,7 +20,7 @@ export default function Login() {
     if (!loading && isAuthenticated) {
       const redirectPath =
         typeof redirect === 'string' ? redirect : '/dashboard'
-      router.replace(redirectPath)
+      void router.replace(redirectPath)
     }
   }, [isAuthenticated, loading, router, redirect])
 

@@ -73,7 +73,7 @@ export default function ExpensesPage() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateExpenseDto) => expenseApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['expenses'] })
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] })
       setIsCreating(false)
       resetForm()
     },
@@ -89,7 +89,7 @@ export default function ExpensesPage() {
         updatedAt: new Date().toISOString(),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['expenses'] })
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] })
       setEditingId(null)
       resetForm()
     },
@@ -101,7 +101,7 @@ export default function ExpensesPage() {
   const deleteMutation = useMutation({
     mutationFn: expenseApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['expenses'] })
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] })
     },
     onError: (error) => {
       console.error('Failed to delete expense:', error)
