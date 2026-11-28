@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import {
   participantApi,
   tripApi,
-  expenseApi,
-  type Participant,
-  type Trip,
-  type Expense,
+  expenseApi
+  
+  
+  
 } from '@/lib/api'
+import type { Trip, Expense} from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,20 +32,20 @@ export default function ParticipantDetailPage() {
     error,
   } = useQuery({
     queryKey: ['participant', id],
-    queryFn: () => participantApi.getById(Number(id)),
-    enabled: !!id,
+    queryFn: async () => participantApi.getById(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: trips, isLoading: tripsLoading } = useQuery({
     queryKey: ['participant-trips', id],
-    queryFn: () => tripApi.getByParticipant(Number(id)),
-    enabled: !!id,
+    queryFn: async () => tripApi.getByParticipant(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: expenses, isLoading: expensesLoading } = useQuery({
     queryKey: ['participant-expenses', id],
-    queryFn: () => expenseApi.getByParticipant(Number(id)),
-    enabled: !!id,
+    queryFn: async () => expenseApi.getByParticipant(Number(id)),
+    enabled: Boolean(id),
   })
 
   if (isLoading || tripsLoading || expensesLoading) {
@@ -66,7 +67,7 @@ export default function ParticipantDetailPage() {
           <p className="text-gray-600 mb-4">
             The participant you&apos;re looking for doesn&apos;t exist.
           </p>
-          <Button onClick={() => router.push('/participants')}>
+          <Button onClick={async () => router.push('/participants')}>
             Back to Participants
           </Button>
         </div>
@@ -77,7 +78,7 @@ export default function ParticipantDetailPage() {
   const totalExpenses =
     expenses?.data?.reduce(
       (sum: number, expense: Expense) =>
-        sum + parseFloat(String(expense.amount)),
+        sum + Number.parseFloat(String(expense.amount)),
       0
     ) || 0
 
@@ -87,7 +88,7 @@ export default function ParticipantDetailPage() {
         <div className="flex items-center gap-4 mb-8">
           <Button
             variant="outline"
-            onClick={() => router.back()}
+            onClick={() => { router.back(); }}
             className="rounded-full"
           >
             <ArrowLeft size={16} />
@@ -97,9 +98,7 @@ export default function ParticipantDetailPage() {
               {participant.data.name}
             </h1>
             <p className="text-gray-600 mt-1">{participant.data.email}</p>
-            {participant.data.surname && (
-              <p className="text-gray-600">{participant.data.surname}</p>
-            )}
+            {participant.data.surname ? <p className="text-gray-600">{participant.data.surname}</p> : null}
           </div>
         </div>
 
@@ -180,11 +179,9 @@ export default function ParticipantDetailPage() {
                           </Button>
                         </Link>
                       </div>
-                      {trip.note && (
-                        <p className="text-sm text-gray-600 mt-1">
+                      {trip.note ? <p className="text-sm text-gray-600 mt-1">
                           {trip.note}
-                        </p>
-                      )}
+                        </p> : null}
                     </div>
                   ))}
                 </div>
@@ -220,11 +217,9 @@ export default function ParticipantDetailPage() {
                           {formatCurrency(expense.amount)}
                         </span>
                       </div>
-                      {expense.note && (
-                        <p className="text-sm text-gray-600 mt-1">
+                      {expense.note ? <p className="text-sm text-gray-600 mt-1">
                           {expense.note}
-                        </p>
-                      )}
+                        </p> : null}
                     </div>
                   ))}
                 </div>

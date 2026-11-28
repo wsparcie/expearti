@@ -1,18 +1,20 @@
+import type {
+  ReactNode} from 'react';
 import {
   createContext,
   useContext,
   useState,
-  useEffect,
-  ReactNode,
+  useEffect
 } from 'react'
 import { useRouter } from 'next/router'
 import {
   authApi,
-  userApi,
-  type LoginDto,
-  type RegisterDto,
-  type UpdateUserDto,
+  userApi
+  
+  
+  
 } from '@/lib/api'
+import type {LoginDto, RegisterDto, UpdateUserDto} from '@/lib/api';
 
 export interface User {
   email: string
@@ -151,7 +153,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }
 
   const logout = (): void => {
-    void authApi.logout().catch(() => undefined)
+    void authApi.logout().catch(() => {})
     setUser(null)
     void router.push('/auth/login')
   }
@@ -160,7 +162,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     username?: string
     note?: string
   }): Promise<void> => {
-    if (!user) throw new Error('No user logged in')
+    if (!user) {throw new Error('No user logged in')}
     try {
       const updateData: UpdateUserDto = {
         username: data.username,
@@ -180,7 +182,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     currentPassword: string,
     newPassword: string,
   ): Promise<void> => {
-    if (!user) throw new Error('No user logged in')
+    if (!user) {throw new Error('No user logged in')}
     try {
       const updateData: UpdateUserDto = {
         password: newPassword,
@@ -193,7 +195,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       throw new Error(errorMessage)
     }
   }
-  const isAuthenticated = !!user
+  const isAuthenticated = Boolean(user)
   return (
     <AuthContext.Provider
       value={{

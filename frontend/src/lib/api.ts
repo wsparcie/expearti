@@ -12,20 +12,20 @@ export const api = axios.create({
 })
 
 export const healthCheck = {
-  checkBackend: () => api.get('/wakacyjne/health').then((res) => res.data),
-  checkFrontend: () => {
+  checkBackend: async () => api.get('/wakacyjne/health').then((res) => res.data),
+  checkFrontend: async () => {
     if (typeof window !== 'undefined') {
-      return Promise.resolve({
+      return {
         status: 'ok',
         service: 'frontend',
         timestamp: new Date().toISOString(),
-      })
+      };
     }
-    return Promise.resolve({
+    return {
       status: 'ok',
       service: 'frontend',
       timestamp: new Date().toISOString(),
-    })
+    };
   },
 }
 
@@ -341,34 +341,34 @@ export const enumUtils = {
 }
 
 export const participantApi = {
-  getAll: (params?: {
+  getAll: async (parameters?: {
     skip?: number
     take?: number
     orderBy?: string
     include?: string
   }) => {
-    const searchParams = new URLSearchParams()
-    if (params?.skip !== undefined)
-      searchParams.append('skip', params.skip.toString())
-    if (params?.take !== undefined)
-      searchParams.append('take', params.take.toString())
-    if (params?.orderBy) searchParams.append('orderBy', params.orderBy)
-    if (params?.include) searchParams.append('include', params.include)
+    const searchParameters = new URLSearchParams()
+    if (parameters?.skip !== undefined)
+      {searchParameters.append('skip', parameters.skip.toString())}
+    if (parameters?.take !== undefined)
+      {searchParameters.append('take', parameters.take.toString())}
+    if (parameters?.orderBy) {searchParameters.append('orderBy', parameters.orderBy)}
+    if (parameters?.include) {searchParameters.append('include', parameters.include)}
 
-    const queryString = searchParams.toString()
+    const queryString = searchParameters.toString()
     return api
       .get(`/participant${queryString ? `?${queryString}` : ''}`)
       .then((res) => res.data)
   },
-  getById: (id: number) =>
+  getById: async (id: number) =>
     api.get(`/participant/${id}`).then((res) => res.data),
-  create: (data: CreateParticipantDto) =>
+  create: async (data: CreateParticipantDto) =>
     api.post('/participant', data).then((res) => res.data),
-  update: (id: number, data: UpdateParticipantDto) =>
+  update: async (id: number, data: UpdateParticipantDto) =>
     api.patch(`/participant/${id}`, data).then((res) => res.data),
-  delete: (id: number) =>
+  delete: async (id: number) =>
     api.delete(`/participant/${id}`).then((res) => res.data),
-  getByTrip: (tripId: number) =>
+  getByTrip: async (tripId: number) =>
     api
       .get(`/participant?include=trips`)
       .then((res) =>
@@ -379,7 +379,7 @@ export const participantApi = {
   addToTrip: async (participantId: number, tripId: number) => {
     const participant = await participantApi.getById(participantId)
     const currentTripIds = participant.tripsIds || []
-    if (currentTripIds.includes(tripId)) return participant
+    if (currentTripIds.includes(tripId)) {return participant}
 
     const newTripIds = [...currentTripIds, tripId]
     return participantApi.update(participantId, { tripsIds: newTripIds })
@@ -394,32 +394,32 @@ export const participantApi = {
 }
 
 export const tripApi = {
-  getAll: (params?: {
+  getAll: async (parameters?: {
     skip?: number
     take?: number
     orderBy?: string
     include?: string
   }) => {
-    const searchParams = new URLSearchParams()
-    if (params?.skip !== undefined)
-      searchParams.append('skip', params.skip.toString())
-    if (params?.take !== undefined)
-      searchParams.append('take', params.take.toString())
-    if (params?.orderBy) searchParams.append('orderBy', params.orderBy)
-    if (params?.include) searchParams.append('include', params.include)
+    const searchParameters = new URLSearchParams()
+    if (parameters?.skip !== undefined)
+      {searchParameters.append('skip', parameters.skip.toString())}
+    if (parameters?.take !== undefined)
+      {searchParameters.append('take', parameters.take.toString())}
+    if (parameters?.orderBy) {searchParameters.append('orderBy', parameters.orderBy)}
+    if (parameters?.include) {searchParameters.append('include', parameters.include)}
 
-    const queryString = searchParams.toString()
+    const queryString = searchParameters.toString()
     return api
       .get(`/trip${queryString ? `?${queryString}` : ''}`)
       .then((res) => res.data)
   },
-  getById: (id: number) => api.get(`/trip/${id}`).then((res) => res.data),
-  create: (data: CreateTripDto) =>
+  getById: async (id: number) => api.get(`/trip/${id}`).then((res) => res.data),
+  create: async (data: CreateTripDto) =>
     api.post('/trip', data).then((res) => res.data),
-  update: (id: number, data: UpdateTripDto) =>
+  update: async (id: number, data: UpdateTripDto) =>
     api.patch(`/trip/${id}`, data).then((res) => res.data),
-  delete: (id: number) => api.delete(`/trip/${id}`).then((res) => res.data),
-  getByParticipant: (participantId: number) => {
+  delete: async (id: number) => api.delete(`/trip/${id}`).then((res) => res.data),
+  getByParticipant: async (participantId: number) => {
     return api.get(`/trip?include=participants`).then((res) => ({
       ...res,
       data: res.data?.filter((t: Trip) =>
@@ -430,7 +430,7 @@ export const tripApi = {
   addParticipant: async (tripId: number, participantId: number) => {
     const trip = await tripApi.getById(tripId)
     const currentparticipantsIds = trip.participantsIds || []
-    if (currentparticipantsIds.includes(participantId)) return trip
+    if (currentparticipantsIds.includes(participantId)) {return trip}
 
     const newparticipantsIds = [...currentparticipantsIds, participantId]
     return tripApi.update(tripId, { participantsIds: newparticipantsIds })
@@ -447,32 +447,32 @@ export const tripApi = {
 }
 
 export const expenseApi = {
-  getAll: (params?: { skip?: number; take?: number; orderBy?: string }) => {
-    const searchParams = new URLSearchParams()
-    if (params?.skip !== undefined)
-      searchParams.append('skip', params.skip.toString())
-    if (params?.take !== undefined)
-      searchParams.append('take', params.take.toString())
-    if (params?.orderBy) searchParams.append('orderBy', params.orderBy)
+  getAll: async (parameters?: { skip?: number; take?: number; orderBy?: string }) => {
+    const searchParameters = new URLSearchParams()
+    if (parameters?.skip !== undefined)
+      {searchParameters.append('skip', parameters.skip.toString())}
+    if (parameters?.take !== undefined)
+      {searchParameters.append('take', parameters.take.toString())}
+    if (parameters?.orderBy) {searchParameters.append('orderBy', parameters.orderBy)}
 
-    const queryString = searchParams.toString()
+    const queryString = searchParameters.toString()
     return api
       .get(`/expense${queryString ? `?${queryString}` : ''}`)
       .then((res) => res.data)
   },
-  getById: (id: number) => api.get(`/expense/${id}`).then((res) => res.data),
-  create: (data: CreateExpenseDto) =>
+  getById: async (id: number) => api.get(`/expense/${id}`).then((res) => res.data),
+  create: async (data: CreateExpenseDto) =>
     api.post('/expense', data).then((res) => res.data),
-  update: (id: number, data: UpdateExpenseDto) =>
+  update: async (id: number, data: UpdateExpenseDto) =>
     api.patch(`/expense/${id}`, data).then((res) => res.data),
-  delete: (id: number) => api.delete(`/expense/${id}`).then((res) => res.data),
-  getByParticipant: (participantId: number) => {
+  delete: async (id: number) => api.delete(`/expense/${id}`).then((res) => res.data),
+  getByParticipant: async (participantId: number) => {
     return api.get(`/expense`).then((res) => ({
       ...res,
       data: res.data?.filter((e: Expense) => e.participantId === participantId),
     }))
   },
-  getByTrip: (tripId: number) =>
+  getByTrip: async (tripId: number) =>
     api.get(`/expense`).then((res) => ({
       ...res,
       data: res.data?.filter((e: Expense) => e.tripId === tripId),
@@ -480,65 +480,65 @@ export const expenseApi = {
 }
 
 export const activityApi = {
-  getAll: (params?: { skip?: number; take?: number; orderBy?: string }) => {
-    const searchParams = new URLSearchParams()
-    if (params?.skip !== undefined)
-      searchParams.append('skip', params.skip.toString())
-    if (params?.take !== undefined)
-      searchParams.append('take', params.take.toString())
-    if (params?.orderBy) searchParams.append('orderBy', params.orderBy)
+  getAll: async (parameters?: { skip?: number; take?: number; orderBy?: string }) => {
+    const searchParameters = new URLSearchParams()
+    if (parameters?.skip !== undefined)
+      {searchParameters.append('skip', parameters.skip.toString())}
+    if (parameters?.take !== undefined)
+      {searchParameters.append('take', parameters.take.toString())}
+    if (parameters?.orderBy) {searchParameters.append('orderBy', parameters.orderBy)}
 
-    const queryString = searchParams.toString()
+    const queryString = searchParameters.toString()
     return api
       .get(`/activity${queryString ? `?${queryString}` : ''}`)
       .then((res) => res.data)
   },
-  getById: (id: number) => api.get(`/activity/${id}`).then((res) => res.data),
-  create: (data: CreateActivityDto) =>
+  getById: async (id: number) => api.get(`/activity/${id}`).then((res) => res.data),
+  create: async (data: CreateActivityDto) =>
     api.post('/activity', data).then((res) => res.data),
-  update: (id: number, data: UpdateActivityDto) =>
+  update: async (id: number, data: UpdateActivityDto) =>
     api.patch(`/activity/${id}`, data).then((res) => res.data),
-  delete: (id: number) => api.delete(`/activity/${id}`).then((res) => res.data),
+  delete: async (id: number) => api.delete(`/activity/${id}`).then((res) => res.data),
 }
 
 export const authApi = {
-  login: (data: LoginDto): Promise<AuthResponseDto> =>
+  login: async (data: LoginDto): Promise<AuthResponseDto> =>
     api.post('/auth/login', data).then((res) => res.data),
-  register: (data: RegisterDto): Promise<AuthResponseDto> =>
+  register: async (data: RegisterDto): Promise<AuthResponseDto> =>
     api.post('/auth/register', data).then((res) => res.data),
-  refresh: (refreshToken: string): Promise<AuthResponseDto> =>
+  refresh: async (refreshToken: string): Promise<AuthResponseDto> =>
     api.post('/auth/refresh', { refreshToken }).then((res) => res.data),
-  logout: () => api.post('/auth/logout').then((res) => res.data),
-  verifyEmail: (token: string) =>
+  logout: async () => api.post('/auth/logout').then((res) => res.data),
+  verifyEmail: async (token: string) =>
     api.post('/auth/verify-email', { token }).then((res) => res.data),
-  resendVerification: () =>
+  resendVerification: async () =>
     api.post('/auth/resend-verification').then((res) => res.data),
-  forgotPassword: (email: string) =>
+  forgotPassword: async (email: string) =>
     api.post('/auth/forgot-password', { email }).then((res) => res.data),
-  resetPassword: (token: string, password: string) =>
+  resetPassword: async (token: string, password: string) =>
     api
       .post('/auth/reset-password', { token, password })
       .then((res) => res.data),
 }
 
 export const userApi = {
-  getMe: () => api.get('/users/me').then((res) => res.data),
-  getAll: () => api.get('/users').then((res) => res.data),
-  getByEmail: (email: string) =>
+  getMe: async () => api.get('/users/me').then((res) => res.data),
+  getAll: async () => api.get('/users').then((res) => res.data),
+  getByEmail: async (email: string) =>
     api.get(`/users/${encodeURIComponent(email)}`).then((res) => res.data),
-  update: (email: string, data: UpdateUserDto) =>
+  update: async (email: string, data: UpdateUserDto) =>
     api
       .patch(`/users/${encodeURIComponent(email)}`, data)
       .then((res) => res.data),
-  archive: (email: string) =>
+  archive: async (email: string) =>
     api
       .patch(`/users/${encodeURIComponent(email)}/archive`)
       .then((res) => res.data),
-  dearchive: (email: string) =>
+  dearchive: async (email: string) =>
     api
       .patch(`/users/${encodeURIComponent(email)}/dearchive`)
       .then((res) => res.data),
-  delete: (email: string) =>
+  delete: async (email: string) =>
     api.delete(`/users/${encodeURIComponent(email)}`).then((res) => res.data),
 }
 
@@ -549,9 +549,9 @@ export interface NotificationSettings {
 }
 
 export const notificationApi = {
-  get: (): Promise<NotificationSettings> =>
+  get: async (): Promise<NotificationSettings> =>
     api.get('/users/me/notifications').then((res) => res.data),
-  update: (
+  update: async (
     data: Partial<NotificationSettings>,
   ): Promise<NotificationSettings> =>
     api.patch('/users/me/notifications', data).then((res) => res.data),
@@ -571,11 +571,11 @@ export interface InvitationPreview {
 }
 
 export const invitationApi = {
-  preview: (token: string): Promise<InvitationPreview> =>
+  preview: async (token: string): Promise<InvitationPreview> =>
     api.get(`/invitations/${token}`).then((res) => res.data),
-  accept: (token: string): Promise<{ tripId: number }> =>
+  accept: async (token: string): Promise<{ tripId: number }> =>
     api.post(`/invitations/${token}/accept`).then((res) => res.data),
-  decline: (token: string): Promise<{ message: string }> =>
+  decline: async (token: string): Promise<{ message: string }> =>
     api.post(`/invitations/${token}/decline`).then((res) => res.data),
 }
 
@@ -596,7 +596,7 @@ export interface TripSummary {
 }
 
 export const summaryApi = {
-  get: (tripId: number): Promise<TripSummary> =>
+  get: async (tripId: number): Promise<TripSummary> =>
     api.get(`/summary/trip/${tripId}`).then((res) => res.data),
   exportUrl: (tripId: number) =>
     `${API_BASE_URL}/summary/trip/${tripId}/export`,
@@ -610,13 +610,13 @@ export interface CurrencyRatesStatus {
 }
 
 export const currencyApi = {
-  getStatus: (): Promise<CurrencyRatesStatus> =>
+  getStatus: async (): Promise<CurrencyRatesStatus> =>
     api.get('/currencies/status').then((res) => res.data),
 }
 
 export const databaseApi = {
-  getStats: () => api.get('/database/stats').then((res) => res.data),
-  clearAllData: () => api.post('/database/clear').then((res) => res.data),
+  getStats: async () => api.get('/database/stats').then((res) => res.data),
+  clearAllData: async () => api.post('/database/clear').then((res) => res.data),
 }
 
 export interface Note {
@@ -635,13 +635,13 @@ export interface CreateNoteDto {
 export type UpdateNoteDto = Partial<CreateNoteDto>
 
 export const noteApi = {
-  getAll: () => api.get('/note').then((res) => res.data),
-  getById: (id: number) => api.get(`/note/${id}`).then((res) => res.data),
-  create: (data: CreateNoteDto) =>
+  getAll: async () => api.get('/note').then((res) => res.data),
+  getById: async (id: number) => api.get(`/note/${id}`).then((res) => res.data),
+  create: async (data: CreateNoteDto) =>
     api.post('/note', data).then((res) => res.data),
-  update: (id: number, data: UpdateNoteDto) =>
+  update: async (id: number, data: UpdateNoteDto) =>
     api.patch(`/note/${id}`, data).then((res) => res.data),
-  delete: (id: number) => api.delete(`/note/${id}`).then((res) => res.data),
+  delete: async (id: number) => api.delete(`/note/${id}`).then((res) => res.data),
 }
 
 export interface News {
@@ -662,13 +662,13 @@ export interface CreateNewsDto {
 export type UpdateNewsDto = Partial<CreateNewsDto>
 
 export const newsApi = {
-  getAll: () => api.get('/news').then((res) => res.data),
-  getById: (id: number) => api.get(`/news/${id}`).then((res) => res.data),
-  create: (data: CreateNewsDto) =>
+  getAll: async () => api.get('/news').then((res) => res.data),
+  getById: async (id: number) => api.get(`/news/${id}`).then((res) => res.data),
+  create: async (data: CreateNewsDto) =>
     api.post('/news', data).then((res) => res.data),
-  update: (id: number, data: UpdateNewsDto) =>
+  update: async (id: number, data: UpdateNewsDto) =>
     api.patch(`/news/${id}`, data).then((res) => res.data),
-  delete: (id: number) => api.delete(`/news/${id}`).then((res) => res.data),
+  delete: async (id: number) => api.delete(`/news/${id}`).then((res) => res.data),
 }
 
 export interface CalendarEvent {
@@ -691,13 +691,13 @@ export interface CreateCalendarEventDto {
 export type UpdateCalendarEventDto = Partial<CreateCalendarEventDto>
 
 export const calendarApi = {
-  getAll: () => api.get('/calendar').then((res) => res.data),
-  getById: (id: number) => api.get(`/calendar/${id}`).then((res) => res.data),
-  create: (data: CreateCalendarEventDto) =>
+  getAll: async () => api.get('/calendar').then((res) => res.data),
+  getById: async (id: number) => api.get(`/calendar/${id}`).then((res) => res.data),
+  create: async (data: CreateCalendarEventDto) =>
     api.post('/calendar', data).then((res) => res.data),
-  update: (id: number, data: UpdateCalendarEventDto) =>
+  update: async (id: number, data: UpdateCalendarEventDto) =>
     api.patch(`/calendar/${id}`, data).then((res) => res.data),
-  delete: (id: number) => api.delete(`/calendar/${id}`).then((res) => res.data),
+  delete: async (id: number) => api.delete(`/calendar/${id}`).then((res) => res.data),
 }
 
 export interface MapLocation {
@@ -720,13 +720,13 @@ export interface CreateMapLocationDto {
 export type UpdateMapLocationDto = Partial<CreateMapLocationDto>
 
 export const mapApi = {
-  getAll: () => api.get('/map').then((res) => res.data),
-  getById: (id: number) => api.get(`/map/${id}`).then((res) => res.data),
-  create: (data: CreateMapLocationDto) =>
+  getAll: async () => api.get('/map').then((res) => res.data),
+  getById: async (id: number) => api.get(`/map/${id}`).then((res) => res.data),
+  create: async (data: CreateMapLocationDto) =>
     api.post('/map', data).then((res) => res.data),
-  update: (id: number, data: UpdateMapLocationDto) =>
+  update: async (id: number, data: UpdateMapLocationDto) =>
     api.patch(`/map/${id}`, data).then((res) => res.data),
-  delete: (id: number) => api.delete(`/map/${id}`).then((res) => res.data),
+  delete: async (id: number) => api.delete(`/map/${id}`).then((res) => res.data),
 }
 
 export interface Recommendation {
@@ -747,14 +747,14 @@ export interface CreateRecommendationDto {
 export type UpdateRecommendationDto = Partial<CreateRecommendationDto>
 
 export const recommendationApi = {
-  getAll: () => api.get('/recommendation').then((res) => res.data),
-  getById: (id: number) =>
+  getAll: async () => api.get('/recommendation').then((res) => res.data),
+  getById: async (id: number) =>
     api.get(`/recommendation/${id}`).then((res) => res.data),
-  create: (data: CreateRecommendationDto) =>
+  create: async (data: CreateRecommendationDto) =>
     api.post('/recommendation', data).then((res) => res.data),
-  update: (id: number, data: UpdateRecommendationDto) =>
+  update: async (id: number, data: UpdateRecommendationDto) =>
     api.patch(`/recommendation/${id}`, data).then((res) => res.data),
-  delete: (id: number) =>
+  delete: async (id: number) =>
     api.delete(`/recommendation/${id}`).then((res) => res.data),
 }
 
@@ -762,10 +762,10 @@ export const recommendationApi = {
 // or reads the tokens. Remove anything persisted by older app versions.
 export const tokenManager = {
   removeLegacyTokens: () => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined') {return}
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
-    delete api.defaults.headers.common['Authorization']
+    delete api.defaults.headers.common.Authorization
   },
 }
 
