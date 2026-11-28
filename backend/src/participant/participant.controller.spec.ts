@@ -97,8 +97,8 @@ describe("ParticipantController", () => {
       mockParticipantService.findAll.mockResolvedValue(mockResult);
       const result = await controller.findAll();
       expect(mockParticipantService.findAll).toHaveBeenCalledWith({
-        skip: undefined,
-        take: undefined,
+        skip: 0,
+        take: 100,
         orderBy: undefined,
         include: undefined,
       });

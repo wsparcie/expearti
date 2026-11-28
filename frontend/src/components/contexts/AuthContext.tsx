@@ -68,18 +68,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const token = tokenManager.getToken()
       if (token) {
         try {
-          // Token format: token_{email}_{timestamp} — extract email by stripping prefix and trailing _<digits>
-          const withoutPrefix = token.startsWith('token_')
-            ? token.slice(6)
-            : token
-          const match = withoutPrefix.match(/^(.+)_\d+$/)
-          const email = match ? match[1] : withoutPrefix
-          if (email) {
-            const userData = await userApi.getByEmail(email)
-            setUser(userData)
-          } else {
-            tokenManager.removeToken()
-          }
+          const userData = await userApi.getMe()
+          setUser(userData)
         } catch (error) {
           console.error('Token validation failed:', error)
           tokenManager.removeToken()
@@ -99,9 +89,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setLoading(true)
       const loginData: LoginDto = { email, password }
       const response: AuthResponseDto = await authApi.login(loginData)
-      tokenManager.setToken(response.token)
+      tokenManager.setTokens(response.token, response.refreshToken)
       try {
-        const userData = await userApi.getByEmail(email)
+        const userData = await userApi.getMe()
         setUser(userData)
       } catch {
         setUser({
@@ -144,9 +134,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         note: note || undefined,
       }
       const response: AuthResponseDto = await authApi.register(registerData)
-      tokenManager.setToken(response.token)
+      tokenManager.setTokens(response.token, response.refreshToken)
       try {
-        const userData = await userApi.getByEmail(email)
+        const userData = await userApi.getMe()
         setUser(userData)
       } catch {
         setUser({

@@ -13,6 +13,7 @@ import { UserService } from "./user.service";
 const mockUserService = {
   findAll: jest.fn(),
   findOne: jest.fn(),
+  findOneMetadata: jest.fn(),
   update: jest.fn(),
   archive: jest.fn(),
   dearchive: jest.fn(),
@@ -73,11 +74,36 @@ describe("UserController", () => {
   });
 
   describe("findOne", () => {
-    it("should call service findOne method", async () => {
+    it("should call service findOneMetadata method", async () => {
       const mockResult = { email: "test@example.com", username: "test" };
-      mockUserService.findOne.mockResolvedValue(mockResult);
+      mockUserService.findOneMetadata.mockResolvedValue(mockResult);
       const result = await controller.findOne("test@example.com");
-      expect(mockUserService.findOne).toHaveBeenCalledWith("test@example.com");
+      expect(mockUserService.findOneMetadata).toHaveBeenCalledWith(
+        "test@example.com",
+      );
+      expect(result).toBe(mockResult);
+    });
+  });
+
+  describe("findMe", () => {
+    it("should call service findOneMetadata with the current user email", async () => {
+      const request = {
+        user: {
+          email: "me@example.com",
+          username: null,
+          role: Role.USER,
+          note: null,
+          updatedAt: new Date(),
+          createdAt: new Date(),
+          isArchived: false,
+        },
+      };
+      const mockResult = { email: "me@example.com", username: "me" };
+      mockUserService.findOneMetadata.mockResolvedValue(mockResult);
+      const result = await controller.findMe(request);
+      expect(mockUserService.findOneMetadata).toHaveBeenCalledWith(
+        "me@example.com",
+      );
       expect(result).toBe(mockResult);
     });
   });

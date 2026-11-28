@@ -1,7 +1,9 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 
 import { Injectable, NotFoundException } from "@nestjs/common";
 
+import { OwnershipService } from "../auth/ownership.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { DatabaseService } from "../database/database.service";
 import { CreateTripDto } from "./dto/create-trip.dto";
 import { UpdateTripDto } from "./dto/update-trip.dto";
@@ -16,7 +18,10 @@ interface TripOptions {
 
 @Injectable()
 export class TripService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private ownership: OwnershipService,
+  ) {}
 
   async create(createTripDto: CreateTripDto) {
     const { participantsIds, expensesIds, ...tripData } = createTripDto;
@@ -39,9 +44,20 @@ export class TripService {
     });
   }
 
-  async findAll(options?: TripOptions) {
+  private memberWhere(user: UserMetadata): Prisma.TripWhereInput {
+    if (user.role === Role.ADMIN || user.role === Role.TRIPCOORD) {
+      return {};
+    }
+    return { participants: { some: { email: user.email } } };
+  }
+
+  async findAll(options: TripOptions | undefined, user: UserMetadata) {
+    const where = {
+      ...options?.where,
+      ...this.memberWhere(user),
+    };
     return this.database.trip.findMany({
-      where: options?.where,
+      where,
       orderBy: options?.orderBy,
       skip: options?.skip,
       take: options?.take,
@@ -49,7 +65,8 @@ export class TripService {
     });
   }
 
-  async findOne(id: number, include?: Prisma.TripInclude) {
+  async findOne(id: number, user: UserMetadata, include?: Prisma.TripInclude) {
+    await this.ownership.assertTripMember(user, id);
     const trip = await this.database.trip.findUnique({
       where: { id },
       include,
@@ -60,7 +77,8 @@ export class TripService {
     return trip;
   }
 
-  async update(id: number, updateTripDto: UpdateTripDto) {
+  async update(id: number, user: UserMetadata, updateTripDto: UpdateTripDto) {
+    await this.ownership.assertTripOwner(user, id);
     const trip = await this.database.trip.findUnique({ where: { id } });
     if (trip === null) {
       throw new NotFoundException(`Trip with ID ${id.toString()} not found`);
@@ -88,7 +106,8 @@ export class TripService {
     });
   }
 
-  async remove(id: number) {
+  async remove(id: number, user: UserMetadata) {
+    await this.ownership.assertTripOwner(user, id);
     const trip = await this.database.trip.findUnique({ where: { id } });
     if (trip === null) {
       throw new NotFoundException(`Trip with ID ${id.toString()} not found`);
