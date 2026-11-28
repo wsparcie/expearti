@@ -1,7 +1,6 @@
 import { ParticipantRole, ParticipantSex } from "@prisma/client";
 import {
   IsBoolean,
-  IsDateString,
   IsEmail,
   IsEnum,
   IsNotEmpty,
@@ -45,31 +44,10 @@ export class CreateParticipantDto {
   @MaxLength(25)
   phone?: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  address?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  iban?: string;
-
   @ApiProperty()
   @IsBoolean()
   @IsNotEmpty()
   isAdult: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsDateString()
-  dateOfBirth?: string = new Date().toISOString();
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  placeOfBirth?: string;
 
   @ApiProperty()
   @IsEnum(ParticipantSex)

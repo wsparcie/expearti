@@ -178,11 +178,7 @@ model Participant {
   surname      String          @db.VarChar(100)
   email        String?         @unique @db.VarChar(200)
   phone        String?         @db.VarChar(25)
-  address      String?         @db.Text
-  iban         String?         @db.VarChar(50)
   isAdult      Boolean         @default(true)
-  dateOfBirth  DateTime?       @db.Date
-  placeOfBirth String?         @db.Text
   sex          ParticipantSex
   role         ParticipantRole
   note         String?         @db.Text

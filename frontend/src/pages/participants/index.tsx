@@ -24,11 +24,7 @@ export default function ParticipantsPage() {
     role: ParticipantRole.PARTICIPANT,
     email: '',
     phone: '',
-    address: '',
-    iban: '',
     isAdult: true,
-    dateOfBirth: new Date().toISOString().split('T')[0],
-    placeOfBirth: '',
     sex: ParticipantSex.OTHER,
     note: '',
   })
@@ -73,11 +69,7 @@ export default function ParticipantsPage() {
       role: ParticipantRole.PARTICIPANT,
       email: '',
       phone: '',
-      address: '',
-      iban: '',
       isAdult: true,
-      dateOfBirth: new Date().toISOString().split('T')[0],
-      placeOfBirth: '',
       sex: ParticipantSex.OTHER,
       note: '',
     })
@@ -106,11 +98,7 @@ export default function ParticipantsPage() {
       role: participant.role,
       email: participant.email || '',
       phone: participant.phone || '',
-      address: participant.address || '',
-      iban: participant.iban || '',
       isAdult: participant.isAdult,
-      dateOfBirth: participant.dateOfBirth?.split('T')[0] || '',
-      placeOfBirth: participant.placeOfBirth || '',
       sex: participant.sex,
       note: participant.note || '',
     })
@@ -255,41 +243,6 @@ export default function ParticipantsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Date of Birth
-                  </label>
-                  <Input
-                    type="date"
-                    value={formData.dateOfBirth}
-                    onChange={(e) =>
-                      setFormData({ ...formData, dateOfBirth: e.target.value })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Place of Birth
-                  </label>
-                  <Input
-                    value={formData.placeOfBirth}
-                    onChange={(e) =>
-                      setFormData({ ...formData, placeOfBirth: e.target.value })
-                    }
-                    placeholder="City, Country"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">IBAN</label>
-                  <Input
-                    value={formData.iban}
-                    onChange={(e) =>
-                      setFormData({ ...formData, iban: e.target.value })
-                    }
-                    placeholder="International Bank Account Number"
-                    maxLength={50}
-                  />
-                </div>
-                <div>
                   <label className="flex items-center space-x-2">
                     <input
                       type="checkbox"
@@ -302,19 +255,6 @@ export default function ParticipantsPage() {
                     <span className="text-sm font-medium">Is Adult</span>
                   </label>
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  Address
-                </label>
-                <Input
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                  placeholder="Full address"
-                />
               </div>
 
               <div>
