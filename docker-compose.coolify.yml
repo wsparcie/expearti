@@ -29,7 +29,7 @@ services:
       POSTGRES_DB: expearti
       REDIS_HOST: redis
       REDIS_PORT: "6379"
-      JWT_SECRET: ${JWT_SECRET}   # reserved: sessions are not signed yet, see the PR notes
+      JWT_SECRET: ${JWT_SECRET}   # signs access/refresh JWTs; must be a strong random value in production
       CORS_ORIGIN: ${APP_URL}
       ENABLE_SWAGGER: "false"
       SEED_DEMO_DATA: "false"

@@ -1,4 +1,5 @@
-import { ValidationPipe, type INestApplication } from "@nestjs/common";
+import { ValidationPipe  } from "@nestjs/common";
+import type {INestApplication} from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
@@ -124,11 +125,11 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Swagger is served at /api; keep it off in production unless asked for.
+  // Swagger is served at /api (and /api-json); it is a development aid and must
+  // never be exposed in production. ENABLE_SWAGGER can only turn it off earlier.
   const enableSwagger =
-    process.env.ENABLE_SWAGGER === "true" ||
-    (process.env.ENABLE_SWAGGER === undefined &&
-      process.env.NODE_ENV !== "production");
+    process.env.NODE_ENV !== "production" &&
+    process.env.ENABLE_SWAGGER !== "false";
 
   if (enableSwagger) {
     setupSwagger(app);

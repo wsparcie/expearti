@@ -776,6 +776,9 @@ async function seedDemoData() {
 async function main() {
   await seedReferenceData();
   if (process.env.SEED_DEMO_DATA === "true") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Refusing to seed demo data in production.");
+    }
     await seedDemoData();
   } else {
     console.log("SEED_DEMO_DATA is not 'true'; seeded reference data only.");
