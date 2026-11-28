@@ -1,4 +1,5 @@
 import { Expense, Prisma, Role } from "@prisma/client";
+import { Decimal } from "@prisma/client/runtime/library";
 
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
@@ -36,6 +37,24 @@ export class ExpenseService {
     return { trip: { participants: { some: { email: user.email } } } };
   }
 
+  private async resolveMoney(
+    amount: Decimal | number | null | undefined,
+    currency: string,
+  ): Promise<{ exchangeRate: Decimal | null; amountPLN: Decimal | null }> {
+    if (amount === null || amount === undefined) {
+      return { exchangeRate: null, amountPLN: null };
+    }
+    const info = await this.currencyExpense.getExchangeRateInfo(currency);
+    const exchangeRate = new Decimal(info.rate).toDecimalPlaces(
+      6,
+      Decimal.ROUND_HALF_UP,
+    );
+    const amountPLN = new Decimal(amount)
+      .mul(exchangeRate)
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+    return { exchangeRate, amountPLN };
+  }
+
   async create(createExpenseDto: CreateExpenseDto, user: UserMetadata) {
     if (createExpenseDto.tripId === undefined) {
       if (!this.isPrivileged(user)) {
@@ -44,6 +63,10 @@ export class ExpenseService {
     } else {
       await this.ownership.assertTripMember(user, createExpenseDto.tripId);
     }
+    const money = await this.resolveMoney(
+      createExpenseDto.amount,
+      createExpenseDto.currency,
+    );
     const expense = await this.database.expense.create({
       data: {
         title: createExpenseDto.title,
@@ -53,6 +76,8 @@ export class ExpenseService {
         quantity: createExpenseDto.quantity,
         currency: createExpenseDto.currency,
         amount: createExpenseDto.amount,
+        amountPLN: money.amountPLN,
+        exchangeRate: money.exchangeRate,
         budgetLeft: createExpenseDto.budgetLeft,
         note: createExpenseDto.note,
         participantId: createExpenseDto.participantId,
@@ -102,9 +127,20 @@ export class ExpenseService {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
     await this.assertExpenseAccess(user, expense);
+    let money: { exchangeRate?: Decimal | null; amountPLN?: Decimal | null } =
+      {};
+    if (
+      updateExpenseDto.amount !== undefined ||
+      updateExpenseDto.currency !== undefined
+    ) {
+      money = await this.resolveMoney(
+        updateExpenseDto.amount ?? expense.amount,
+        updateExpenseDto.currency ?? expense.currency,
+      );
+    }
     const updated = await this.database.expense.update({
       where: { id },
-      data: updateExpenseDto,
+      data: { ...updateExpenseDto, ...money },
     });
     return await this.addCurrencyInfo(this.transformExpense(updated));
   }
@@ -135,7 +171,12 @@ export class ExpenseService {
   private async addCurrencyInfo(
     expense: ExpenseMetadata,
   ): Promise<ExpenseMetadata> {
-    if (expense.amount !== null) {
+    // Prefer the rate stored when the expense was created; only fall back to a
+    // live conversion for legacy rows that predate the stored rate.
+    if (
+      expense.amount !== null &&
+      (expense.amountInPLN === null || expense.amountInPLN === undefined)
+    ) {
       const rateInfo = await this.currencyExpense.getExchangeRateInfo(
         expense.currency,
       );
@@ -168,7 +209,10 @@ export class ExpenseService {
       participantId: expense.participantId,
       tripId: expense.tripId,
       activityId: expense.activityId,
-      amountInPLN: null,
+      amountInPLN:
+        expense.amountPLN == null ? null : Number(expense.amountPLN),
+      exchangeRate:
+        expense.exchangeRate == null ? undefined : Number(expense.exchangeRate),
     };
   }
 }

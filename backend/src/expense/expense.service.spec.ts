@@ -175,10 +175,15 @@ describe("ExpenseService", () => {
       const result = await service.update(1, adminUser, updateExpenseDto);
       expect(mockDatabaseService.expense.update).toHaveBeenCalledWith({
         where: { id: 1 },
-        data: updateExpenseDto,
+        data: expect.objectContaining({
+          title: updateExpenseDto.title,
+          amount: new Decimal(1600),
+          exchangeRate: expect.anything(),
+          amountPLN: expect.anything(),
+        }),
       });
       expect(result).toHaveProperty("id", 1);
-      expect(result).toHaveProperty("exchangeRate", 4.5);
+      expect(result).toHaveProperty("title", "Zaktualizowany spektakl w teatrze");
     });
   });
 
