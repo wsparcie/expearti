@@ -1,3 +1,4 @@
+import { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 
@@ -27,11 +28,17 @@ async function bootstrap() {
         return;
       }
 
+      const envOrigins = (process.env.CORS_ORIGIN ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter((value) => value !== "");
+
       const localhostPattern =
         /^https?:\/\/(localhost|127\.0\.0\.1):(50\d{2}|5[1-5]\d{2})$/;
       const allowedDomains = [
         "http://budzetownik-dev.local",
         "http://budzetownik-prod.local",
+        ...envOrigins,
       ];
 
       if (localhostPattern.test(origin) || allowedDomains.includes(origin)) {
@@ -45,6 +52,20 @@ async function bootstrap() {
     credentials: true,
   });
 
+  // Swagger is served at /api; keep it off in production unless asked for.
+  const enableSwagger =
+    process.env.ENABLE_SWAGGER === "true" ||
+    (process.env.ENABLE_SWAGGER === undefined &&
+      process.env.NODE_ENV !== "production");
+
+  if (enableSwagger) {
+    setupSwagger(app);
+  }
+
+  await app.listen(process.env.PORT ?? 5001, "0.0.0.0");
+}
+
+function setupSwagger(app: INestApplication) {
   const config = new DocumentBuilder()
     .setTitle("Wakacyjne API")
     .setDescription("Budżetownik API")
@@ -57,7 +78,5 @@ async function bootstrap() {
     .build();
   const document = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup("api", app, document);
-
-  await app.listen(process.env.PORT ?? 5001, "0.0.0.0");
 }
 bootstrap();
