@@ -1,21 +1,14 @@
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useQuery } from '@tanstack/react-query'
-import type {
-  Trip,
-  Expense,
-  Activity,
-  Participant,
-  Recommendation} from '@/lib/api';
+import type { Trip, Expense, Activity, Recommendation } from '@/lib/api'
 import {
-  participantApi,
   tripApi,
   expenseApi,
   activityApi,
   recommendationApi,
-  enumUtils
+  enumUtils,
 } from '@/lib/api'
-import { useRouter } from 'next/router'
 import { formatDate } from '@/lib/utils'
 import { useAuth } from '@/components/contexts/AuthContext'
 
@@ -25,8 +18,7 @@ interface TripStats {
 }
 
 export default function Dashboard() {
-  const router = useRouter()
-  const { isAuthenticated, loading, user } = useAuth()
+  const { isAuthenticated, loading } = useAuth()
 
   const { data: expenses } = useQuery<Expense[]>({
     queryKey: ['expenses'],
@@ -40,11 +32,6 @@ export default function Dashboard() {
     enabled: isAuthenticated,
   })
 
-  const { data: participants } = useQuery<Participant[]>({
-    queryKey: ['participants'],
-    queryFn: async () => participantApi.getAll(),
-    enabled: isAuthenticated,
-  })
 
   const { data: activities } = useQuery<Activity[]>({
     queryKey: ['activities'],
@@ -87,7 +74,6 @@ export default function Dashboard() {
   if (!isAuthenticated) {
     return null
   }
-  const participantsData = participants || []
   const tripsData = trips || []
   const expensesData = expenses || []
   const activitiesData = activities || []

@@ -40,7 +40,7 @@ export default function ParticipantsPage() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateParticipantDto) => participantApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['participants'] })
+      void queryClient.invalidateQueries({ queryKey: ['participants'] })
       setIsCreating(false)
       resetForm()
     },
@@ -50,7 +50,7 @@ export default function ParticipantsPage() {
     mutationFn: async ({ id, data }: { id: number; data: UpdateParticipantDto }) =>
       participantApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['participants'] })
+      void queryClient.invalidateQueries({ queryKey: ['participants'] })
       setEditingId(null)
       resetForm()
     },
@@ -59,7 +59,7 @@ export default function ParticipantsPage() {
   const deleteMutation = useMutation({
     mutationFn: participantApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['participants'] })
+      void queryClient.invalidateQueries({ queryKey: ['participants'] })
     },
   })
 

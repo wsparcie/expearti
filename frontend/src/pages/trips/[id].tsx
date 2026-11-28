@@ -81,7 +81,7 @@ export default function TripDetailPage() {
       participantId: number
     }) => tripApi.addParticipant(tripId, participantId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
       setShowAddParticipant(false)
     },
   })
@@ -95,7 +95,7 @@ export default function TripDetailPage() {
       participantId: number
     }) => tripApi.removeParticipant(tripId, participantId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
       setParticipantToRemove(null)
     },
   })

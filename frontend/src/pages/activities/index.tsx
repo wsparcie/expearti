@@ -118,7 +118,7 @@ export default function ActivitiesPage() {
           : undefined,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activities'] })
+      void queryClient.invalidateQueries({ queryKey: ['activities'] })
       setIsCreating(false)
       resetForm()
     },
@@ -137,7 +137,7 @@ export default function ActivitiesPage() {
           : undefined,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activities'] })
+      void queryClient.invalidateQueries({ queryKey: ['activities'] })
       setEditingId(null)
       resetForm()
     },
@@ -146,7 +146,7 @@ export default function ActivitiesPage() {
   const deleteMutation = useMutation({
     mutationFn: activityApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activities'] })
+      void queryClient.invalidateQueries({ queryKey: ['activities'] })
     },
   })
 
