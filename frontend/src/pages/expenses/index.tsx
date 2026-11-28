@@ -5,6 +5,7 @@ import {
   expenseApi,
   tripApi,
   participantApi,
+  currencyApi,
   type Expense,
   type CreateExpenseDto,
   type UpdateExpenseDto,
@@ -36,6 +37,11 @@ export default function ExpensesPage() {
     note: '',
     tripId: tripIdParam ? Number(tripIdParam) : undefined,
     participantId: undefined,
+  })
+
+  const { data: ratesStatus } = useQuery({
+    queryKey: ['currency-status'],
+    queryFn: () => currencyApi.getStatus(),
   })
 
   const queryClient = useQueryClient()
@@ -214,6 +220,22 @@ export default function ExpensesPage() {
           Add Expense
         </Button>
       </div>
+
+      {ratesStatus && (
+        <div
+          className={`rounded-md border px-3 py-2 text-sm ${
+            ratesStatus.stale
+              ? 'border-amber-200 bg-amber-50 text-amber-800'
+              : 'border-gray-200 bg-gray-50 text-gray-600'
+          }`}
+        >
+          {ratesStatus.updatedAt !== null
+            ? `Exchange rates from ${formatDate(ratesStatus.updatedAt)}${
+                ratesStatus.stale ? ' — may be out of date' : ''
+              }`
+            : 'Exchange rates are not available yet'}
+        </div>
+      )}
 
       {(isCreating || editingId !== null) && (
         <Card>

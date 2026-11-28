@@ -610,6 +610,18 @@ export const summaryApi = {
     `${API_BASE_URL}/summary/trip/${tripId}/export`,
 }
 
+export interface CurrencyRatesStatus {
+  updatedAt: string | null
+  stale: boolean
+  staleAfterHours: number
+  source: string | null
+}
+
+export const currencyApi = {
+  getStatus: (): Promise<CurrencyRatesStatus> =>
+    api.get('/currencies/status').then((res) => res.data),
+}
+
 export const databaseApi = {
   getStats: () => api.get('/database/stats').then((res) => res.data),
   clearAllData: () => api.post('/database/clear').then((res) => res.data),
