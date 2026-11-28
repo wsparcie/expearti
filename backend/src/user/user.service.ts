@@ -9,6 +9,7 @@ import {
 
 import { DatabaseService } from "../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
+import { UpdateNotificationSettingsDto } from "./dto/update-notification-settings.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { UserMetadata, userToMetadata } from "./dto/user-metadata.dto";
 
@@ -54,6 +55,38 @@ export class UserService {
       throw new NotFoundException(`User ${email} not found`);
     }
     return userToMetadata(user);
+  }
+
+  async getNotificationSettings(email: string) {
+    const user = await this.database.user.findUnique({ where: { email } });
+    if (user === null) {
+      throw new NotFoundException(`User ${email} not found`);
+    }
+    return {
+      notifyNewExpenses: user.notifyNewExpenses,
+      notifySettlement: user.notifySettlement,
+      notifyInvitations: user.notifyInvitations,
+    };
+  }
+
+  async updateNotificationSettings(
+    email: string,
+    dto: UpdateNotificationSettingsDto,
+  ) {
+    await this.getNotificationSettings(email);
+    const user = await this.database.user.update({
+      where: { email },
+      data: {
+        notifyNewExpenses: dto.notifyNewExpenses,
+        notifySettlement: dto.notifySettlement,
+        notifyInvitations: dto.notifyInvitations,
+      },
+    });
+    return {
+      notifyNewExpenses: user.notifyNewExpenses,
+      notifySettlement: user.notifySettlement,
+      notifyInvitations: user.notifyInvitations,
+    };
   }
 
   async recordSuccessfulLogin(email: string): Promise<void> {

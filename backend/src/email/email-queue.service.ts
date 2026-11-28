@@ -9,6 +9,7 @@ export interface EmailJobData {
   to: string;
   recipientName: string;
   tripSummary: TripSummaryData;
+  unsubscribeUrl?: string;
 }
 
 export interface BulkEmailJobData {
