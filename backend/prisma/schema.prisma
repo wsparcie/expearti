@@ -71,6 +71,11 @@ enum Role {
   OTHER
 }
 
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 model Activity {
   id         Int              @id @default(autoincrement())
   name       String           @db.VarChar(100)
@@ -176,14 +181,30 @@ model User {
   createdAt  DateTime @default(now()) @db.Timestamptz
   updatedAt  DateTime @default(now()) @db.Timestamptz
   isArchived Boolean  @default(false)
+  emailVerified Boolean @default(false)
 
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime? @db.Timestamptz
 
   participantId String?
   participant   Participant? @relation(fields: [participantId], references: [email], onDelete: Cascade, onUpdate: Cascade)
+  authTokens    AuthToken[]
 
   @@index([participantId])
+}
+
+model AuthToken {
+  id        String        @id @default(cuid())
+  type      AuthTokenType
+  tokenHash String        @unique @db.VarChar(64)
+  expiresAt DateTime      @db.Timestamptz
+  usedAt    DateTime?     @db.Timestamptz
+  createdAt DateTime      @default(now()) @db.Timestamptz
+
+  userId String @db.VarChar(200)
+  user   User   @relation(fields: [userId], references: [email], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId])
 }
 
 model Currency {

@@ -515,6 +515,16 @@ export const authApi = {
     api.post('/auth/register', data).then((res) => res.data),
   refresh: (refreshToken: string): Promise<AuthResponseDto> =>
     api.post('/auth/refresh', { refreshToken }).then((res) => res.data),
+  verifyEmail: (token: string) =>
+    api.post('/auth/verify-email', { token }).then((res) => res.data),
+  resendVerification: () =>
+    api.post('/auth/resend-verification').then((res) => res.data),
+  forgotPassword: (email: string) =>
+    api.post('/auth/forgot-password', { email }).then((res) => res.data),
+  resetPassword: (token: string, password: string) =>
+    api
+      .post('/auth/reset-password', { token, password })
+      .then((res) => res.data),
 }
 
 export const userApi = {

@@ -14,6 +14,9 @@ export function middleware(request: NextRequest) {
     '/',
     '/auth/login',
     '/auth/register',
+    '/auth/verify-email',
+    '/auth/forgot-password',
+    '/auth/reset-password',
   ]
   const isPublicRoute = publicRoutes.includes(pathname)
 
