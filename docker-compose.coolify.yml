@@ -1,0 +1,54 @@
+# Expearti (Budżetownik) on Coolify. Docker Compose build pack; Coolify injects its environment
+# variables into every service, so only the secrets and URLs are listed here.
+# The frontend is the only published port: it serves the site and forwards /api to the backend.
+services:
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: /api
+        BACKEND_URL: http://backend:5001
+    ports:
+      - "3050:5002"          # NPM / Cloudflare tunnel -> 10.0.20.21:3050 (coolify-ports-firewall)
+    environment:
+      NODE_ENV: production
+      PORT: "5002"
+    depends_on: [backend]
+    restart: unless-stopped
+  backend:
+    build:
+      context: ./backend
+    init: true
+    mem_limit: 1g
+    environment:
+      NODE_ENV: production
+      PORT: "5001"
+      DATABASE_URL: postgresql://expearti:${POSTGRES_PASSWORD}@db:5432/expearti
+      POSTGRES_USER: expearti
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: expearti
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET}   # reserved: sessions are not signed yet, see the PR notes
+      CORS_ORIGIN: ${APP_URL}
+      ENABLE_SWAGGER: "false"
+      SEED_DEMO_DATA: "false"
+    depends_on: [db, redis]
+    restart: unless-stopped
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: expearti
+      POSTGRES_USER: expearti
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [db_data:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U expearti"], interval: 10s, retries: 10}
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+    restart: unless-stopped
+volumes:
+  db_data:
+  redis_data:
