@@ -18,6 +18,9 @@ export function middleware(request: NextRequest) {
     '/auth/verify-email',
     '/auth/forgot-password',
     '/auth/reset-password',
+    '/privacy',
+    '/terms',
+    '/cookies',
   ]
   const isPublicRoute =
     publicRoutes.includes(pathname) || pathname.startsWith('/invitations/')
