@@ -31,7 +31,9 @@ export class HealthService {
     }
 
     try {
-      const client = await this.queue.client;
+      const client = (await this.queue.client) as unknown as {
+        ping: () => Promise<string>;
+      };
       await client.ping();
       checks.redis = true;
     } catch (error) {
