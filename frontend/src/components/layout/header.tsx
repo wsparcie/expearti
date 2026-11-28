@@ -61,7 +61,14 @@ export function Header() {
             ) : isAuthenticated ? (
               <>
                 <div className="flex space-x-6">
-                  {navItems.map(({ href, label, icon: Icon }) => (
+                  {navItems
+                    .filter(
+                      (item) =>
+                        item.href !== '/planwithai' ||
+                        user?.role === 'ADMIN' ||
+                        user?.role === 'TRIPCOORD'
+                    )
+                    .map(({ href, label, icon: Icon }) => (
                     <Link
                       key={href}
                       href={href}
