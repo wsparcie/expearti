@@ -1,12 +1,12 @@
 #!/bin/sh
 set -e
 
-npx prisma db push
+# Apply committed migrations (baseline in prisma/migrations). No more `db push`.
+npx prisma migrate deploy
 
-# prisma/seed.ts starts by deleting every user, trip, expense and currency, so it
-# must never run on a database that holds real data. Opt in with SEED_DEMO_DATA=true.
-if [ "$SEED_DEMO_DATA" = "true" ]; then
-  npx prisma db seed
-fi
+# Always ensure reference data (currencies) exists; the seed is idempotent.
+# Demo data only runs when SEED_DEMO_DATA=true *and* the database has no users,
+# so it can never wipe a real deployment.
+npx prisma db seed
 
 exec npm start
