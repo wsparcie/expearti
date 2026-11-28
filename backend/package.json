@@ -25,7 +25,7 @@
     "test:e2e:watch": "cross-env DATABASE_URL=\"postgresql://budzetownik_user:budzetownik_password@localhost:5432/budzetownik_test\" jest --config ./test/jest-e2e.json --watch",
     "test:prepare": "cross-env DATABASE_URL=\"postgresql://budzetownik_user:budzetownik_password@localhost:5432/budzetownik_test?schema=public\" npx prisma db push",
     "test:watch": "jest --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit --incremental false"
   },
   "lint-staged": {
     "*": "prettier -w --ignore-unknown"
