@@ -121,7 +121,7 @@ export default function PlanWithAIPage() {
     mutationFn: async (data: CreateRecommendationDto) =>
       recommendationApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
       setForm({ type: activeType, name: '', description: '' })
       setShowForm(false)
     },
