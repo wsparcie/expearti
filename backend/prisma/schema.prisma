@@ -76,6 +76,13 @@ enum AuthTokenType {
   PASSWORD_RESET
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+}
+
 model Activity {
   id         Int              @id @default(autoincrement())
   name       String           @db.VarChar(100)
@@ -144,6 +151,25 @@ model Trip {
   payments     Payment[]
   participants Participant[] @relation("TripParticipants")
   activities   Activity[]
+  invitations  TripInvitation[]
+}
+
+model TripInvitation {
+  id        String           @id @default(cuid())
+  tokenHash String           @unique @db.VarChar(64)
+  email     String?          @db.VarChar(200)
+  role      ParticipantRole  @default(PARTICIPANT)
+  status    InvitationStatus @default(PENDING)
+  invitedBy String?          @db.VarChar(200)
+  expiresAt DateTime         @db.Timestamptz
+  acceptedAt DateTime?       @db.Timestamptz
+  createdAt DateTime         @default(now()) @db.Timestamptz
+
+  tripId Int
+  trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tripId])
+  @@index([email])
 }
 
 model Participant {
