@@ -56,6 +56,31 @@ export class UserService {
     return userToMetadata(user);
   }
 
+  async recordSuccessfulLogin(email: string): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: {
+        lastLogin: new Date(),
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+    });
+  }
+
+  async setFailedLoginAttempts(email: string, attempts: number): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: { failedLoginAttempts: attempts },
+    });
+  }
+
+  async lockAccount(email: string, until: Date): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: { failedLoginAttempts: 0, lockedUntil: until },
+    });
+  }
+
   async update(
     email: string,
     updateUserDto: UpdateUserDto,
@@ -85,8 +110,7 @@ export class UserService {
     return userToMetadata(user);
   }
 
-  async archive(email: string): Promise<UserMetadata> {
-    const existingUser = await this.database.user.findUnique({
+  async archive(email: string): Promise<UserMetadata> {    const existingUser = await this.database.user.findUnique({
       where: { email },
     });
     if (existingUser == null) {

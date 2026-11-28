@@ -177,6 +177,9 @@ model User {
   updatedAt  DateTime @default(now()) @db.Timestamptz
   isArchived Boolean  @default(false)
 
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime? @db.Timestamptz
+
   participantId String?
   participant   Participant? @relation(fields: [participantId], references: [email], onDelete: Cascade, onUpdate: Cascade)
 

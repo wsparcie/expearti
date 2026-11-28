@@ -93,6 +93,11 @@ export class AuthService {
 
   async signIn(email: string, password: string): Promise<ResponseDto> {
     const user = await this.findActiveUser(email);
+    const now = new Date();
+    if (user.lockedUntil !== null && user.lockedUntil.getTime() > now.getTime()) {
+      // Same 401 as bad credentials: do not reveal that the account is locked.
+      throw new UnauthorizedException();
+    }
     let passwordMatches: boolean;
     try {
       passwordMatches = await compare(password, user.password);
@@ -100,9 +105,31 @@ export class AuthService {
       passwordMatches = false;
     }
     if (!passwordMatches) {
+      await this.registerFailedLogin(user, now);
       throw new UnauthorizedException();
     }
+    await this.userService.recordSuccessfulLogin(user.email);
     return this.generateTokens(user.email, user.role);
+  }
+
+  private async registerFailedLogin(user: User, now: Date): Promise<void> {
+    const attempts = (user.failedLoginAttempts ?? 0) + 1;
+    const maxAttempts = Number.parseInt(
+      process.env.LOGIN_MAX_ATTEMPTS ?? "5",
+      10,
+    );
+    if (attempts >= maxAttempts) {
+      const lockMinutes = Number.parseInt(
+        process.env.LOGIN_LOCK_MINUTES ?? "15",
+        10,
+      );
+      await this.userService.lockAccount(
+        user.email,
+        new Date(now.getTime() + lockMinutes * 60_000),
+      );
+    } else {
+      await this.userService.setFailedLoginAttempts(user.email, attempts);
+    }
   }
 
   async signUp(

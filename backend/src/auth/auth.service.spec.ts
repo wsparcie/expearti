@@ -30,6 +30,8 @@ const userWithPassword = {
   password: "hashed-password",
   lastLogin: new Date(),
   participantId: null,
+  failedLoginAttempts: 0,
+  lockedUntil: null,
 };
 
 describe("AuthService", () => {
@@ -45,6 +47,9 @@ describe("AuthService", () => {
     findOne: jest.fn(),
     findOneMetadata: jest.fn(),
     create: jest.fn(),
+    recordSuccessfulLogin: jest.fn(),
+    setFailedLoginAttempts: jest.fn(),
+    lockAccount: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -103,6 +108,57 @@ describe("AuthService", () => {
       (compare as jest.Mock).mockResolvedValue(false);
       await expect(service.signIn("test@imejl.pl", "zle")).rejects.toThrow(
         UnauthorizedException,
+      );
+    });
+
+    it("should count a failed attempt", async () => {
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      (compare as jest.Mock).mockResolvedValue(false);
+      await expect(service.signIn("test@imejl.pl", "zle")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockUserService.setFailedLoginAttempts).toHaveBeenCalledWith(
+        "test@imejl.pl",
+        1,
+      );
+    });
+
+    it("should lock the account after too many failed attempts", async () => {
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        failedLoginAttempts: 4,
+      });
+      (compare as jest.Mock).mockResolvedValue(false);
+      await expect(service.signIn("test@imejl.pl", "zle")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockUserService.lockAccount).toHaveBeenCalledWith(
+        "test@imejl.pl",
+        expect.any(Date),
+      );
+    });
+
+    it("should reject a locked account before checking the password", async () => {
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        lockedUntil: new Date(Date.now() + 60_000),
+      });
+      (compare as jest.Mock).mockClear();
+      await expect(service.signIn("test@imejl.pl", "haslo")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(compare).not.toHaveBeenCalled();
+    });
+
+    it("should reset the counters on a successful login", async () => {
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      (compare as jest.Mock).mockResolvedValue(true);
+      mockJwtService.signAsync
+        .mockResolvedValueOnce("access-token")
+        .mockResolvedValueOnce("refresh-token");
+      await service.signIn("test@imejl.pl", "haslo");
+      expect(mockUserService.recordSuccessfulLogin).toHaveBeenCalledWith(
+        "test@imejl.pl",
       );
     });
   });
