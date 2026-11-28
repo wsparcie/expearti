@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { Lock, AlertCircle, CheckCircle } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { authApi } from '../../lib/api'
+import { ErrorBanner, SuccessBanner } from '../../components/ui/states'
 
 export default function ResetPassword() {
   const router = useRouter()
@@ -41,18 +42,14 @@ export default function ResetPassword() {
           </h2>
 
           {done ? (
-            <div className="p-4 bg-green-50 border border-green-200 rounded-lg flex items-center space-x-2 text-green-700">
-              <CheckCircle size={20} />
-              <span className="text-sm">
-                Password changed. You can now sign in.
-              </span>
-            </div>
+            <SuccessBanner>
+              Password changed. You can now sign in.
+            </SuccessBanner>
           ) : (
             <>
               {error && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center space-x-2 text-red-700">
-                  <AlertCircle size={20} />
-                  <span className="text-sm">{error}</span>
+                <div className="mb-6">
+                  <ErrorBanner>{error}</ErrorBanner>
                 </div>
               )}
               <form onSubmit={handleSubmit} className="space-y-6">
