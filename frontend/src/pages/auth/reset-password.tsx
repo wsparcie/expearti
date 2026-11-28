@@ -47,11 +47,9 @@ export default function ResetPassword() {
             </SuccessBanner>
           ) : (
             <>
-              {error && (
-                <div className="mb-6">
+              {error ? <div className="mb-6">
                   <ErrorBanner>{error}</ErrorBanner>
-                </div>
-              )}
+                </div> : null}
               <form onSubmit={handleSubmit} className="space-y-6">
                 {[
                   { label: 'New password', value: password, set: setPassword },
@@ -73,7 +71,7 @@ export default function ResetPassword() {
                         type="password"
                         required
                         value={field.value}
-                        onChange={(e) => field.set(e.target.value)}
+                        onChange={(e) => { field.set(e.target.value); }}
                         className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                       />
                     </div>

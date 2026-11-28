@@ -19,10 +19,10 @@ export default function VerifyEmail() {
     authApi
       .verifyEmail(token)
       .then(() => {
-        if (!cancelled) setState('ok')
+        if (!cancelled) {setState('ok')}
       })
       .catch(() => {
-        if (!cancelled) setState('error')
+        if (!cancelled) {setState('error')}
       })
     return () => {
       cancelled = true

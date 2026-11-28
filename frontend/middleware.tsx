@@ -38,8 +38,8 @@ export function middleware(request: NextRequest) {
       pathname === '/auth/login' ||
       pathname === '/auth/register')
   ) {
-    const redirectParam = request.nextUrl.searchParams.get('redirect')
-    if (!redirectParam) {
+    const redirectParameter = request.nextUrl.searchParams.get('redirect')
+    if (!redirectParameter) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
   }
@@ -57,6 +57,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public folder files
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.png|.*\\.jpg|.*\\.jpeg|.*\\.gif|.*\\.svg).*)',
+    String.raw`/((?!api|_next/static|_next/image|favicon.ico|.*\.png|.*\.jpg|.*\.jpeg|.*\.gif|.*\.svg).*)`,
   ],
 }

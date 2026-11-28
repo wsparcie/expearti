@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
-  notificationApi,
-  type NotificationSettings,
+  notificationApi
+  
 } from '@/lib/api'
+import type {NotificationSettings} from '@/lib/api';
 import {
   User,
   Mail,
@@ -50,12 +51,12 @@ export default function ProfilePage() {
   useEffect(() => {
     notificationApi
       .get()
-      .then((settings) => setNotifications(settings))
-      .catch(() => undefined)
+      .then((settings) => { setNotifications(settings); })
+      .catch(() => {})
   }, [])
 
   const toggleNotification = async (key: keyof NotificationSettings) => {
-    if (!notifications) return
+    if (!notifications) {return}
     const next = { ...notifications, [key]: !notifications[key] }
     setNotifications(next)
     setNotificationStatus('saving')
@@ -87,10 +88,10 @@ export default function ProfilePage() {
         note: profileForm.note || undefined,
       })
       setProfileStatus('saved')
-      setTimeout(() => setProfileStatus('idle'), 2500)
-    } catch (err) {
+      setTimeout(() => { setProfileStatus('idle'); }, 2500)
+    } catch (error) {
       setProfileStatus('error')
-      setProfileError(err instanceof Error ? err.message : 'Update failed')
+      setProfileError(error instanceof Error ? error.message : 'Update failed')
     }
   }
 
@@ -109,16 +110,16 @@ export default function ProfilePage() {
       await changePassword(passwordForm.current, passwordForm.next)
       setPasswordStatus('saved')
       setPasswordForm({ current: '', next: '', confirm: '' })
-      setTimeout(() => setPasswordStatus('idle'), 2500)
-    } catch (err) {
+      setTimeout(() => { setPasswordStatus('idle'); }, 2500)
+    } catch (error) {
       setPasswordStatus('error')
       setPasswordError(
-        err instanceof Error ? err.message : 'Password change failed',
+        error instanceof Error ? error.message : 'Password change failed',
       )
     }
   }
 
-  if (!user) return null
+  if (!user) {return null}
 
   const initials = (user.username ?? user.email).charAt(0).toUpperCase()
 
@@ -193,7 +194,7 @@ export default function ProfilePage() {
             <Input
               value={profileForm.username}
               onChange={(e) =>
-                setProfileForm({ ...profileForm, username: e.target.value })
+                { setProfileForm({ ...profileForm, username: e.target.value }); }
               }
               placeholder="Enter username"
             />
@@ -207,7 +208,7 @@ export default function ProfilePage() {
               rows={3}
               value={profileForm.note}
               onChange={(e) =>
-                setProfileForm({ ...profileForm, note: e.target.value })
+                { setProfileForm({ ...profileForm, note: e.target.value }); }
               }
               placeholder="A short bio or note about yourself…"
             />
@@ -254,7 +255,7 @@ export default function ProfilePage() {
               type="password"
               value={passwordForm.current}
               onChange={(e) =>
-                setPasswordForm({ ...passwordForm, current: e.target.value })
+                { setPasswordForm({ ...passwordForm, current: e.target.value }); }
               }
               placeholder="Enter current password"
             />
@@ -267,7 +268,7 @@ export default function ProfilePage() {
               type="password"
               value={passwordForm.next}
               onChange={(e) =>
-                setPasswordForm({ ...passwordForm, next: e.target.value })
+                { setPasswordForm({ ...passwordForm, next: e.target.value }); }
               }
               placeholder="At least 8 characters"
             />
@@ -280,18 +281,16 @@ export default function ProfilePage() {
               type="password"
               value={passwordForm.confirm}
               onChange={(e) =>
-                setPasswordForm({ ...passwordForm, confirm: e.target.value })
+                { setPasswordForm({ ...passwordForm, confirm: e.target.value }); }
               }
               placeholder="Repeat new password"
             />
           </div>
 
-          {(passwordStatus === 'error' || passwordError) && (
-            <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+          {(passwordStatus === 'error' || passwordError) ? <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               {passwordError}
-            </div>
-          )}
+            </div> : null}
 
           <Button
             variant="outline"

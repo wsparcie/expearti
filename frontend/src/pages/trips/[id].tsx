@@ -4,11 +4,12 @@ import {
   tripApi,
   participantApi,
   expenseApi,
-  summaryApi,
-  type Trip,
-  type Participant,
-  type Expense,
+  summaryApi
+  
+  
+  
 } from '@/lib/api'
+import type { Participant, Expense} from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
@@ -41,38 +42,38 @@ export default function TripDetailPage() {
     error: tripError,
   } = useQuery({
     queryKey: ['trip', id],
-    queryFn: () => tripApi.getById(Number(id)),
-    enabled: !!id,
+    queryFn: async () => tripApi.getById(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: participants, isLoading: participantsLoading } = useQuery({
     queryKey: ['trip-participants', id],
-    queryFn: () => participantApi.getByTrip(Number(id)),
-    enabled: !!id,
+    queryFn: async () => participantApi.getByTrip(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: expenses, isLoading: expensesLoading } = useQuery({
     queryKey: ['trip-expenses', id],
-    queryFn: () => expenseApi.getByTrip(Number(id)),
-    enabled: !!id,
+    queryFn: async () => expenseApi.getByTrip(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: summary } = useQuery({
     queryKey: ['trip-summary', id],
-    queryFn: () => summaryApi.get(Number(id)),
-    enabled: !!id,
+    queryFn: async () => summaryApi.get(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: allParticipants, isLoading: allParticipantsLoading } = useQuery(
     {
       queryKey: ['participants'],
-      queryFn: () => participantApi.getAll(),
+      queryFn: async () => participantApi.getAll(),
       enabled: showAddParticipant,
     }
   )
 
   const addParticipantMutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       tripId,
       participantId,
     }: {
@@ -86,7 +87,7 @@ export default function TripDetailPage() {
   })
 
   const removeParticipantMutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       tripId,
       participantId,
     }: {
@@ -118,7 +119,7 @@ export default function TripDetailPage() {
           <p className="text-gray-600 mb-4">
             The trip you&apos;re looking for doesn&apos;t exist.
           </p>
-          <Button onClick={() => router.push('/')}>Go Back Home</Button>
+          <Button onClick={async () => router.push('/')}>Go Back Home</Button>
         </div>
       </div>
     )
@@ -143,7 +144,7 @@ export default function TripDetailPage() {
         <div className="flex items-center gap-4 mb-8">
           <Button
             variant="outline"
-            onClick={() => router.back()}
+            onClick={() => { router.back(); }}
             className="rounded-full"
           >
             <ArrowLeft size={16} />
@@ -156,9 +157,7 @@ export default function TripDetailPage() {
               {formatDate(trip.data.startDate)} -{' '}
               {formatDate(trip.data.endDate)}
             </p>
-            {trip.data.description && (
-              <p className="text-gray-600 mt-2">{trip.data.description}</p>
-            )}
+            {trip.data.description ? <p className="text-gray-600 mt-2">{trip.data.description}</p> : null}
           </div>
         </div>
 
@@ -215,15 +214,14 @@ export default function TripDetailPage() {
               </CardTitle>
               <Button
                 size="sm"
-                onClick={() => setShowAddParticipant(!showAddParticipant)}
+                onClick={() => { setShowAddParticipant(!showAddParticipant); }}
                 className="rounded-md"
               >
                 <Plus size={16} />
               </Button>
             </CardHeader>
             <CardContent>
-              {showAddParticipant && (
-                <div className="mb-4 p-4 border border-gray-200 rounded-lg bg-gray-50">
+              {showAddParticipant ? <div className="mb-4 p-4 border border-gray-200 rounded-lg bg-gray-50">
                   <h4 className="font-medium mb-3 text-gray-900">
                     Add Participant
                   </h4>
@@ -248,10 +246,10 @@ export default function TripDetailPage() {
                           <Button
                             size="sm"
                             onClick={() =>
-                              addParticipantMutation.mutate({
+                              { addParticipantMutation.mutate({
                                 tripId: Number(id),
                                 participantId: participant.id,
-                              })
+                              }); }
                             }
                             disabled={addParticipantMutation.isPending}
                             className="rounded-md"
@@ -266,8 +264,7 @@ export default function TripDetailPage() {
                       ))}
                     </div>
                   )}
-                </div>
-              )}
+                </div> : null}
 
               {participants?.data?.length === 0 ? (
                 <div className="text-center py-6">
@@ -277,7 +274,7 @@ export default function TripDetailPage() {
                     variant="outline"
                     size="sm"
                     className="mt-2 rounded-md"
-                    onClick={() => setShowAddParticipant(true)}
+                    onClick={() => { setShowAddParticipant(true); }}
                   >
                     Add Participants
                   </Button>
@@ -310,7 +307,7 @@ export default function TripDetailPage() {
                         <Button
                           size="sm"
                           variant="destructive"
-                          onClick={() => setParticipantToRemove(participant.id)}
+                          onClick={() => { setParticipantToRemove(participant.id); }}
                           className="rounded-md"
                         >
                           <Trash2 size={14} />
@@ -365,11 +362,9 @@ export default function TripDetailPage() {
                           {formatCurrency(expense.amount)}
                         </span>
                       </div>
-                      {expense.note && (
-                        <p className="text-sm text-gray-600 mt-1">
+                      {expense.note ? <p className="text-sm text-gray-600 mt-1">
                           {expense.note}
-                        </p>
-                      )}
+                        </p> : null}
                     </div>
                   ))}
                 </div>
@@ -442,8 +437,7 @@ export default function TripDetailPage() {
         </div>
       </div>
 
-      {participantToRemove && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      {participantToRemove ? <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <h3 className="text-lg font-semibold text-gray-900 mb-2">
               Remove Participant
@@ -454,7 +448,7 @@ export default function TripDetailPage() {
             <div className="flex justify-end gap-3">
               <Button
                 variant="outline"
-                onClick={() => setParticipantToRemove(null)}
+                onClick={() => { setParticipantToRemove(null); }}
                 className="rounded-md"
               >
                 Cancel
@@ -462,10 +456,10 @@ export default function TripDetailPage() {
               <Button
                 variant="destructive"
                 onClick={() =>
-                  removeParticipantMutation.mutate({
+                  { removeParticipantMutation.mutate({
                     tripId: Number(id),
                     participantId: participantToRemove,
-                  })
+                  }); }
                 }
                 disabled={removeParticipantMutation.isPending}
                 className="rounded-md"
@@ -481,8 +475,7 @@ export default function TripDetailPage() {
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        </div> : null}
     </div>
   )
 }
