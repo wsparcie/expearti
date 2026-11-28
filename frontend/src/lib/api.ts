@@ -90,11 +90,7 @@ export interface Participant {
   role: ParticipantRole
   email?: string
   phone?: string
-  address?: string
-  iban?: string
   isAdult: boolean
-  dateOfBirth?: string
-  placeOfBirth?: string
   sex: ParticipantSex
   note?: string
   createdAt: string
@@ -173,11 +169,7 @@ export interface CreateParticipantDto {
   role: ParticipantRole
   email?: string
   phone?: string
-  address?: string
-  iban?: string
   isAdult: boolean
-  dateOfBirth?: string
-  placeOfBirth?: string
   sex: ParticipantSex
   note?: string
   tripsIds?: number[]

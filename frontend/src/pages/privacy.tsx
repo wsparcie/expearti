@@ -39,8 +39,8 @@ export default function PrivacyPolicy() {
           </li>
           <li>
             Participant details you add to a trip: name, surname, optional email,
-            phone, address, IBAN, date/place of birth and sex. These may relate to
-            people who do not have an account (third parties).
+            phone, sex and role. These may relate to people who do not have an
+            account (third parties).
           </li>
           <li>Trip data: trips, activities, expenses and payments.</li>
           <li>Transactional email events (verification, password reset, invites).</li>
