@@ -33,7 +33,7 @@ describe("AuthGuard", () => {
   };
 
   const mockReflector = {
-    getAllAndOverride: jest.fn().mockReturnValue(undefined),
+    getAllAndOverride: jest.fn(),
   };
 
   beforeEach(async () => {

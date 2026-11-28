@@ -21,11 +21,12 @@
     "test": "jest",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest",
-    "test:e2e": "cross-env DATABASE_URL=\"postgresql://budzetownik_user:budzetownik_password@localhost:5432/budzetownik_test\" jest --config ./test/jest-e2e.json",
-    "test:e2e:watch": "cross-env DATABASE_URL=\"postgresql://budzetownik_user:budzetownik_password@localhost:5432/budzetownik_test\" jest --config ./test/jest-e2e.json --watch",
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:e2e:watch": "jest --config ./test/jest-e2e.json --watch",
     "test:prepare": "cross-env DATABASE_URL=\"postgresql://budzetownik_user:budzetownik_password@localhost:5432/budzetownik_test?schema=public\" npx prisma db push",
     "test:watch": "jest --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit --incremental false",
+    "pretypecheck": "node -e \"for (const f of ['dist/tsconfig.tsbuildinfo','dist/tsconfig.build.tsbuildinfo']) { try { require('fs').rmSync(f) } catch {} }\""
   },
   "lint-staged": {
     "*": "prettier -w --ignore-unknown"

@@ -1,5 +1,6 @@
 import { ParticipantRole, ParticipantSex } from "@prisma/client";
 
+import { NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
@@ -175,7 +176,7 @@ describe("ParticipantService", () => {
       );
       const result = await service.findAll();
       expect(mockDatabaseService.participant.findMany).toHaveBeenCalledWith({
-        where: undefined,
+        where: { isArchived: false },
         orderBy: undefined,
         skip: undefined,
         take: undefined,
@@ -292,8 +293,8 @@ describe("ParticipantService", () => {
   });
 
   describe("remove", () => {
-    it("should delete a participant", async () => {
-      const expectedParticipant = {
+    it("should anonymise and archive a participant", async () => {
+      const existing = {
         id: 1,
         name: "Adam",
         surname: "Nowak",
@@ -304,14 +305,32 @@ describe("ParticipantService", () => {
         updatedAt: new Date(),
         isArchived: false,
       };
-      mockDatabaseService.participant.delete.mockResolvedValue(
-        expectedParticipant,
-      );
-      const result = await service.remove(1);
-      expect(mockDatabaseService.participant.delete).toHaveBeenCalledWith({
-        where: { id: 1 },
+      mockDatabaseService.participant.findUnique.mockResolvedValue(existing);
+      mockDatabaseService.participant.update.mockResolvedValue({
+        ...existing,
+        name: "Deleted",
+        surname: "Participant",
+        isArchived: true,
       });
-      expect(result).toEqual(expectedParticipant);
+      const result = await service.remove(1);
+      expect(mockDatabaseService.participant.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({
+          name: "Deleted",
+          surname: "Participant",
+          iban: null,
+          phone: null,
+          isArchived: true,
+        }),
+      });
+      expect(result).toHaveProperty("isArchived", true);
+    });
+
+    it("should throw NotFoundException when the participant does not exist", async () => {
+      mockDatabaseService.participant.findUnique.mockResolvedValue(null);
+      await expect(service.remove(999)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

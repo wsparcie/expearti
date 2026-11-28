@@ -9,10 +9,8 @@ import { useRouter } from 'next/router'
 import {
   authApi,
   userApi,
-  tokenManager,
   type LoginDto,
   type RegisterDto,
-  type AuthResponseDto,
   type UpdateUserDto,
 } from '@/lib/api'
 
@@ -65,31 +63,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const router = useRouter()
   useEffect(() => {
     const initializeAuth = async () => {
-      const token = tokenManager.getToken()
-      if (token) {
-        try {
-          const userData = await userApi.getMe()
-          setUser(userData)
-        } catch (error) {
-          console.error('Token validation failed:', error)
-          tokenManager.removeToken()
-          setUser(null)
-        } finally {
-          setLoading(false)
-        }
-      } else {
+      // Session is an HttpOnly cookie; probe it via /users/me.
+      try {
+        const userData = await userApi.getMe()
+        setUser(userData)
+      } catch {
+        setUser(null)
+      } finally {
         setLoading(false)
       }
     }
-    initializeAuth()
+    void initializeAuth()
   }, [])
 
   const login = async (email: string, password: string): Promise<void> => {
     try {
       setLoading(true)
       const loginData: LoginDto = { email, password }
-      const response: AuthResponseDto = await authApi.login(loginData)
-      tokenManager.setTokens(response.token, response.refreshToken)
+      await authApi.login(loginData)
       try {
         const userData = await userApi.getMe()
         setUser(userData)
@@ -133,8 +124,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         username: username || undefined,
         note: note || undefined,
       }
-      const response: AuthResponseDto = await authApi.register(registerData)
-      tokenManager.setTokens(response.token, response.refreshToken)
+      await authApi.register(registerData)
       try {
         const userData = await userApi.getMe()
         setUser(userData)
@@ -161,9 +151,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }
 
   const logout = (): void => {
-    tokenManager.removeToken()
+    void authApi.logout().catch(() => undefined)
     setUser(null)
-    router.push('/auth/login')
+    void router.push('/auth/login')
   }
 
   const updateUser = async (data: {
@@ -203,7 +193,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       throw new Error(errorMessage)
     }
   }
-  const isAuthenticated = !!user && !!tokenManager.getToken()
+  const isAuthenticated = !!user
   return (
     <AuthContext.Provider
       value={{

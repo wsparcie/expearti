@@ -7,7 +7,41 @@ import helmet from "helmet";
 import { AllExceptionsFilter } from "./common/all-exceptions.filter";
 import { AppModule } from "./app.module";
 
+/**
+ * Fail fast (before listening) when production is misconfigured. In particular
+ * never run with the built-in development JWT secret.
+ */
+function validateEnvironment(): void {
+  if (process.env.NODE_ENV !== "production") {
+    return;
+  }
+  const missing: string[] = [];
+  if (!process.env.DATABASE_URL) {
+    missing.push("DATABASE_URL");
+  }
+  const jwt = process.env.JWT_SECRET;
+  if (
+    jwt === undefined ||
+    jwt === "" ||
+    jwt === "dev-secret-do-not-use-in-production"
+  ) {
+    missing.push("JWT_SECRET (non-default)");
+  }
+  if (!process.env.CORS_ORIGIN) {
+    missing.push("CORS_ORIGIN");
+  }
+  if (!process.env.APP_URL) {
+    missing.push("APP_URL");
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `Refusing to start in production without: ${missing.join(", ")}`,
+    );
+  }
+}
+
 async function bootstrap() {
+  validateEnvironment();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {});
 
   // Behind Cloudflare/Coolify: trust the proxy so req.ip is the real client,
@@ -60,6 +94,16 @@ async function bootstrap() {
         .split(",")
         .map((value) => value.trim())
         .filter((value) => value !== "");
+
+      // Production only trusts CORS_ORIGIN; dev also allows localhost/dev hosts.
+      if (process.env.NODE_ENV === "production") {
+        if (envOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error("Not allowed by CORS"), false);
+        return;
+      }
 
       const localhostPattern =
         /^https?:\/\/(localhost|127\.0\.0\.1):(50\d{2}|5[1-5]\d{2})$/;

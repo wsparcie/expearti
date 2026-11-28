@@ -8,9 +8,7 @@ import { ThrottlerGuard } from "@nestjs/throttler";
  */
 @Injectable()
 export class RealIpThrottlerGuard extends ThrottlerGuard {
-  protected override getTracker(
-    request: Record<string, any>,
-  ): Promise<string> {
+  protected getTracker(request: Record<string, any>): Promise<string> {
     return Promise.resolve(this.realIp(request));
   }
 

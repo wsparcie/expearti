@@ -23,6 +23,7 @@ import {
 import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
 import { RoleGuard } from "../auth/roles/role.guard";
+import { UpdateNotificationSettingsDto } from "./dto/update-notification-settings.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { UserMetadata } from "./dto/user-metadata.dto";
 import { UserService } from "./user.service";
@@ -72,6 +73,28 @@ export class UserController {
   ): Promise<{ message: string }> {
     await this.userService.deleteMyAccount(request.user.email);
     return { message: "Account deleted" };
+  }
+
+  @Get("me/notifications")
+  @ApiOperation({ summary: "Get the current user's notification settings" })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async getNotifications(@Request() request: { user: UserMetadata }) {
+    return this.userService.getNotificationSettings(request.user.email);
+  }
+
+  @Patch("me/notifications")
+  @ApiOperation({ summary: "Update the current user's notification settings" })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async updateNotifications(
+    @Request() request: { user: UserMetadata },
+    @Body() dto: UpdateNotificationSettingsDto,
+  ) {
+    return this.userService.updateNotificationSettings(
+      request.user.email,
+      dto,
+    );
   }
 
   @Get()

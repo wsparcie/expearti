@@ -59,10 +59,14 @@ export class EmailService {
     participantEmail: string,
     participantName: string,
     tripSummary: TripSummaryData,
+    unsubscribeUrl?: string,
   ): Promise<void> {
     try {
       const subject = `Trip Summary: ${tripSummary.tripTitle}`;
-      const text = this.generateTripSummaryText(participantName, tripSummary);
+      let text = this.generateTripSummaryText(participantName, tripSummary);
+      if (unsubscribeUrl !== undefined && unsubscribeUrl !== "") {
+        text += `\nTo stop receiving settlement emails, unsubscribe here:\n${unsubscribeUrl}\n`;
+      }
       await this.sendEmail({
         to: participantEmail,
         subject,

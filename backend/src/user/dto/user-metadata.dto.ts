@@ -8,6 +8,9 @@ export interface UserMetadata {
   updatedAt: Date;
   createdAt: Date;
   isArchived: boolean;
+  notifyNewExpenses?: boolean;
+  notifySettlement?: boolean;
+  notifyInvitations?: boolean;
 }
 
 export function userToMetadata(user: User): UserMetadata {
@@ -19,5 +22,8 @@ export function userToMetadata(user: User): UserMetadata {
     updatedAt: user.updatedAt,
     createdAt: user.createdAt,
     isArchived: user.isArchived,
+    notifyNewExpenses: user.notifyNewExpenses,
+    notifySettlement: user.notifySettlement,
+    notifyInvitations: user.notifyInvitations,
   };
 }

@@ -5,6 +5,7 @@ import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { TripSummaryData } from "./dto/summary-create.dto";
 import {
   TripCloseResponseDto,
@@ -23,6 +24,7 @@ export class SummaryService {
     private emailQueueService: EmailQueueService,
     private currencyService: CurrencyService,
     private ownership: OwnershipService,
+    private notifications: NotificationsService,
   ) {}
 
   async closeTripWithEmail(
@@ -62,19 +64,29 @@ export class SummaryService {
       (participant) =>
         participant.email !== null && participant.email.length > 0,
     );
-    const emailJobs = validParticipants
-      .map((participant) => {
+    const recipients = await Promise.all(
+      validParticipants.map(async (participant) => {
         const email = participant.email;
-        if (email !== null) {
-          return {
-            to: email,
-            recipientName: `${participant.name} ${participant.surname}`,
-            tripSummary: emailData,
-          };
+        if (email === null) {
+          return null;
         }
-        return null;
-      })
-      .filter((job): job is NonNullable<typeof job> => job !== null);
+        if (!(await this.notifications.shouldNotify(email, "settlement"))) {
+          return null;
+        }
+        return {
+          to: email,
+          recipientName: `${participant.name} ${participant.surname}`,
+          tripSummary: emailData,
+          unsubscribeUrl: await this.notifications.buildUnsubscribeUrl(
+            email,
+            "settlement",
+          ),
+        };
+      }),
+    );
+    const emailJobs = recipients.filter(
+      (job): job is NonNullable<typeof job> => job !== null,
+    );
     if (emailJobs.length > 0) {
       await this.emailQueueService.addTripSummaryEmailsJob({
         emails: emailJobs,
@@ -88,7 +100,7 @@ export class SummaryService {
     });
     return {
       message: `Trip "${trip.title}" has been closed and email notifications sent.`,
-      emailsSent: validParticipants.length,
+      emailsSent: emailJobs.length,
       summary,
     };
   }
