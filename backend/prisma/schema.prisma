@@ -97,6 +97,8 @@ model Expense {
   quantity      Int?            @default(1)
   currency      String          @default("PLN") @db.VarChar(3)
   amount        Decimal?        @db.Decimal(10, 2)
+  amountPLN     Decimal?        @db.Decimal(10, 2)
+  exchangeRate  Decimal?        @db.Decimal(10, 6)
   budgetLeft    Decimal?        @db.Decimal(10, 2)
   category      ExpenseCategory
   note          String?         @db.Text

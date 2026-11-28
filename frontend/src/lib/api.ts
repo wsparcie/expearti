@@ -256,6 +256,7 @@ export interface RegisterDto extends LoginDto {
 
 export interface AuthResponseDto {
   token: string
+  refreshToken: string
 }
 
 export interface UpdateUserDto {
@@ -512,9 +513,12 @@ export const authApi = {
     api.post('/auth/login', data).then((res) => res.data),
   register: (data: RegisterDto): Promise<AuthResponseDto> =>
     api.post('/auth/register', data).then((res) => res.data),
+  refresh: (refreshToken: string): Promise<AuthResponseDto> =>
+    api.post('/auth/refresh', { refreshToken }).then((res) => res.data),
 }
 
 export const userApi = {
+  getMe: () => api.get('/users/me').then((res) => res.data),
   getAll: () => api.get('/users').then((res) => res.data),
   getByEmail: (email: string) =>
     api.get(`/users/${encodeURIComponent(email)}`).then((res) => res.data),
@@ -679,12 +683,18 @@ export const recommendationApi = {
 }
 
 export const tokenManager = {
-  setToken: (token: string) => {
+  setTokens: (token: string, refreshToken?: string) => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('access_token', token)
       document.cookie = `access_token=${token}; path=/; max-age=${
         7 * 24 * 60 * 60
       }; secure; samesite=strict`
+      if (refreshToken) {
+        localStorage.setItem('refresh_token', refreshToken)
+        document.cookie = `refresh_token=${refreshToken}; path=/; max-age=${
+          30 * 24 * 60 * 60
+        }; secure; samesite=strict`
+      }
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`
     }
   },
@@ -701,11 +711,27 @@ export const tokenManager = {
     }
     return null
   },
+  getRefreshToken: () => {
+    if (typeof window !== 'undefined') {
+      const fromStorage = localStorage.getItem('refresh_token')
+      if (fromStorage) return fromStorage
+
+      const cookies = document.cookie.split(';')
+      for (const cookie of cookies) {
+        const [name, value] = cookie.trim().split('=')
+        if (name === 'refresh_token') return value
+      }
+    }
+    return null
+  },
   removeToken: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('access_token')
+      localStorage.removeItem('refresh_token')
       document.cookie =
         'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT'
+      document.cookie =
+        'refresh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT'
       delete api.defaults.headers.common['Authorization']
     }
   },

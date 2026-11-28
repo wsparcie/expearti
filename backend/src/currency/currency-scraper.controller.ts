@@ -1,6 +1,9 @@
+import { Role } from "@prisma/client";
+
 import { Controller, Post } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 
+import { Roles } from "../auth/roles/role.decorator";
 import { CurrencyScraperService } from "./currency-scraper.service";
 
 @ApiTags("currencies")
@@ -11,6 +14,7 @@ export class CurrencyScraperController {
   ) {}
 
   @Post("scrape")
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: "Manually trigger currency scraping" })
   @ApiResponse({
     status: 200,

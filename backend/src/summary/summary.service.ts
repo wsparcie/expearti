@@ -1,5 +1,7 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 
+import { OwnershipService } from "../auth/ownership.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
@@ -9,17 +11,25 @@ import {
   TripSummaryResponseDto,
 } from "./dto/summary-response.dto";
 
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 @Injectable()
 export class SummaryService {
   private readonly logger = new Logger(SummaryService.name);
-
   constructor(
     private database: DatabaseService,
     private emailQueueService: EmailQueueService,
     private currencyService: CurrencyService,
+    private ownership: OwnershipService,
   ) {}
 
-  async closeTripWithEmail(tripId: number): Promise<TripCloseResponseDto> {
+  async closeTripWithEmail(
+    tripId: number,
+    user: UserMetadata,
+  ): Promise<TripCloseResponseDto> {
+    await this.ownership.assertTripOwner(user, tripId);
     const trip = await this.database.trip.findUnique({
       where: { id: tripId },
       include: {
@@ -83,7 +93,11 @@ export class SummaryService {
     };
   }
 
-  async calculateSummary(tripId: number): Promise<TripSummaryResponseDto> {
+  async calculateSummary(
+    tripId: number,
+    user: UserMetadata,
+  ): Promise<TripSummaryResponseDto> {
+    await this.ownership.assertTripMember(user, tripId);
     const trip = await this.database.trip.findUnique({
       where: { id: tripId },
       include: {
@@ -103,6 +117,33 @@ export class SummaryService {
     return await this.calculateTripSummary(trip);
   }
 
+  /**
+   * PLN value for an expense: use the rate stored at creation when present,
+   * otherwise convert with the current rate (legacy rows).
+   */
+  private async toPln(expense: {
+    amount: unknown;
+    amountPLN: unknown;
+    currency: string;
+  }): Promise<number> {
+    if (expense.amountPLN != null) {
+      return Number(expense.amountPLN);
+    }
+    const amount = expense.amount == null ? 0 : Number(expense.amount);
+    try {
+      return await this.currencyService.convertToPLN(
+        amount,
+        expense.currency,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Currency conversion failed for ${expense.currency}`,
+        error,
+      );
+      return amount;
+    }
+  }
+
   private async calculateTripSummary(trip: {
     id: number;
     title: string;
@@ -112,6 +153,7 @@ export class SummaryService {
     expenses: {
       id: number;
       amount: unknown;
+      amountPLN: unknown;
       currency: string;
       participantId: number | null;
     }[];
@@ -134,16 +176,7 @@ export class SummaryService {
         expensesByCurrency[currency] = 0;
       }
       expensesByCurrency[currency] += amount;
-      try {
-        const convertedAmount = await this.currencyService.convertToPLN(
-          amount,
-          currency,
-        );
-        totalExpensesPLN += convertedAmount;
-      } catch (error) {
-        this.logger.error(`Currency conversion failed for ${currency}`, error);
-        totalExpensesPLN += amount;
-      }
+      totalExpensesPLN += await this.toPln(expense);
     }
     const participantExpenseMap = new Map<
       number,
@@ -175,29 +208,17 @@ export class SummaryService {
           expense.participantId,
         );
         if (participantData !== undefined) {
-          const amount =
-            expense.amount !== null && expense.amount !== undefined
-              ? Number(expense.amount)
-              : 0;
-          try {
-            const convertedAmount = await this.currencyService.convertToPLN(
-              amount,
-              expense.currency,
-            );
-            participantData.totalSpent += convertedAmount;
-            participantData.expenseCount += 1;
-          } catch (error) {
-            this.logger.error(
-              `Currency conversion failed for ${expense.currency}`,
-              error,
-            );
-            participantData.totalSpent += amount;
-            participantData.expenseCount += 1;
-          }
+          participantData.totalSpent += await this.toPln(expense);
+          participantData.expenseCount += 1;
         }
       }
     }
-    const participantExpenses = [...participantExpenseMap.values()];
+    const participantExpenses = [...participantExpenseMap.values()].map(
+      (participant) => ({
+        ...participant,
+        totalSpent: round2(participant.totalSpent),
+      }),
+    );
     const averagePerPerson =
       totalExpensesPLN / Math.max(trip.participants.length, 1);
     const paymentSummary: { from: string; to: string; amount: number }[] = [];
@@ -222,7 +243,7 @@ export class SummaryService {
           paymentSummary.push({
             from: debtor.name,
             to: creditor.name,
-            amount: paymentAmount,
+            amount: round2(paymentAmount),
           });
           remainingDebt -= paymentAmount;
           creditor.balance -= paymentAmount;
@@ -235,7 +256,7 @@ export class SummaryService {
       destination: trip.destination ?? undefined,
       startDate: trip.startDate ?? undefined,
       endDate: trip.endDate ?? undefined,
-      totalExpenses: totalExpensesPLN,
+      totalExpenses: round2(totalExpensesPLN),
       expensesByCurrency,
       participantExpenses,
       paymentSummary,
