@@ -141,7 +141,7 @@ export default function NewsPage() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateNewsDto) => newsApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['news'] })
+      void queryClient.invalidateQueries({ queryKey: ['news'] })
       setShowAddForm(false)
       setForm({
         title: '',

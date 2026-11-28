@@ -11,7 +11,7 @@ export function useAuthRedirect() {
     const publicRoutes = ['/auth/login', '/auth/register', '/']
     const isPublicRoute = publicRoutes.includes(router.pathname)
     if (!isAuthenticated && !isPublicRoute) {
-      router.push('/auth/login')
+      void router.push('/auth/login')
       return
     }
     if (
@@ -19,7 +19,7 @@ export function useAuthRedirect() {
       (router.pathname === '/auth/login' ||
         router.pathname === '/auth/register')
     ) {
-      router.push('/dashboard')
+      void router.push('/dashboard')
       
     }
   }, [isAuthenticated, loading, router])

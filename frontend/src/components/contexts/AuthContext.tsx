@@ -101,7 +101,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         typeof router.query.redirect === 'string'
           ? router.query.redirect
           : '/dashboard'
-      router.replace(redirectPath)
+      void router.replace(redirectPath)
     } catch (error: unknown) {
       console.error('Login failed:', error)
       const errorMessage =
@@ -141,7 +141,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           isArchived: false,
         })
       }
-      router.replace('/dashboard')
+      void router.replace('/dashboard')
     } catch (error: unknown) {
       console.error('Registration failed:', error)
       const errorMessage =
@@ -179,7 +179,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }
 
   const changePassword = async (
-    currentPassword: string,
+    _currentPassword: string,
     newPassword: string,
   ): Promise<void> => {
     if (!user) {throw new Error('No user logged in')}
