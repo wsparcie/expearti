@@ -10,6 +10,7 @@ import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
 import { CalendarModule } from "./calendar/calendar.module";
 import { RealIpThrottlerGuard } from "./common/throttler.guard";
+import { HealthService } from "./common/health.service";
 import { CurrencyModule } from "./currency/currency.module";
 import { DatabaseModule } from "./database/database.module";
 import { EmailModule } from "./email/email.module";
@@ -63,6 +64,7 @@ import { UserModule } from "./user/user.module";
   controllers: [AppController],
   providers: [
     AppService,
+    HealthService,
     {
       provide: APP_GUARD,
       useClass: RealIpThrottlerGuard,
