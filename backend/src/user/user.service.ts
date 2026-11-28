@@ -1,4 +1,4 @@
-import { Role, User } from "@prisma/client";
+import { ParticipantSex, Role, User } from "@prisma/client";
 import { hash } from "bcrypt";
 
 import {
@@ -123,5 +123,85 @@ export class UserService {
     await this.database.user.delete({
       where: { email },
     });
+  }
+
+  /** GDPR-style portability export: only the caller's own data. */
+  async exportMyData(email: string) {
+    const user = await this.database.user.findUnique({ where: { email } });
+    if (user === null) {
+      throw new NotFoundException(`User ${email} not found`);
+    }
+    const participantEmail = user.participantId ?? user.email;
+    const participant = await this.database.participant.findUnique({
+      where: { email: participantEmail },
+    });
+
+    const trips =
+      participant === null
+        ? []
+        : await this.database.trip.findMany({
+            where: { participants: { some: { id: participant.id } } },
+            select: {
+              id: true,
+              title: true,
+              destination: true,
+              category: true,
+              budget: true,
+              startDate: true,
+              endDate: true,
+            },
+          });
+    const expenses =
+      participant === null
+        ? []
+        : await this.database.expense.findMany({
+            where: { participantId: participant.id },
+          });
+    const payments =
+      participant === null
+        ? []
+        : await this.database.payment.findMany({
+            where: { participantId: participant.id },
+          });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      account: userToMetadata(user),
+      participant,
+      trips,
+      expenses,
+      payments,
+    };
+  }
+
+  /**
+   * Delete the caller's account. The linked participant row is kept (so shared
+   * trips and expenses stay consistent for everyone else) but stripped of PII.
+   */
+  async deleteMyAccount(email: string): Promise<void> {
+    const user = await this.database.user.findUnique({ where: { email } });
+    if (user === null) {
+      throw new NotFoundException(`User ${email} not found`);
+    }
+    const participantEmail = user.participantId;
+    await this.database.user.delete({ where: { email } });
+    if (participantEmail !== null) {
+      await this.database.participant.update({
+        where: { email: participantEmail },
+        data: {
+          name: "Deleted",
+          surname: "Participant",
+          email: null,
+          phone: null,
+          address: null,
+          iban: null,
+          dateOfBirth: null,
+          placeOfBirth: null,
+          note: null,
+          sex: ParticipantSex.OTHER,
+          isArchived: true,
+        },
+      });
+    }
   }
 }
