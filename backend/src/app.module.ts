@@ -1,12 +1,15 @@
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { ScheduleModule } from "@nestjs/schedule";
+import { ThrottlerModule } from "@nestjs/throttler";
 
 import { ActivityModule } from "./activity/activity.module";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
 import { CalendarModule } from "./calendar/calendar.module";
+import { RealIpThrottlerGuard } from "./common/throttler.guard";
 import { CurrencyModule } from "./currency/currency.module";
 import { DatabaseModule } from "./database/database.module";
 import { EmailModule } from "./email/email.module";
@@ -33,6 +36,13 @@ import { UserModule } from "./user/user.module";
     BullModule.registerQueue({
       name: "email-notifications",
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: "default",
+        ttl: 60_000,
+        limit: 100,
+      },
+    ]),
     DatabaseModule,
     CurrencyModule,
     ParticipantModule,
@@ -51,6 +61,12 @@ import { UserModule } from "./user/user.module";
     RecommendationModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: RealIpThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

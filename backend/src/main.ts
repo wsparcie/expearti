@@ -1,11 +1,36 @@
-import { INestApplication } from "@nestjs/common";
+import { ValidationPipe, type INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import helmet from "helmet";
 
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {});
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {});
+
+  // Behind Cloudflare/Coolify: trust the proxy so req.ip is the real client,
+  // and so the throttler can key on CF-Connecting-IP / X-Forwarded-For.
+  app.set("trust proxy", 1);
+
+  app.use(
+    helmet({
+      // The API only serves JSON (and Swagger in dev); the frontend owns the CSP.
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      hsts: { maxAge: 31_536_000, includeSubDomains: true, preload: true },
+    }),
+  );
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      forbidUnknownValues: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: false },
+    }),
+  );
 
   app.enableCors({
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
