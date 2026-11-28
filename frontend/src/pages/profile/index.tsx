@@ -4,6 +4,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
+  notificationApi,
+  type NotificationSettings,
+} from '@/lib/api'
+import {
   User,
   Mail,
   Shield,
@@ -12,6 +16,7 @@ import {
   Lock,
   Check,
   AlertCircle,
+  Bell,
 } from 'lucide-react'
 
 export default function ProfilePage() {
@@ -35,6 +40,33 @@ export default function ProfilePage() {
     'idle' | 'saving' | 'saved' | 'error'
   >('idle')
   const [passwordError, setPasswordError] = useState('')
+
+  const [notifications, setNotifications] =
+    useState<NotificationSettings | null>(null)
+  const [notificationStatus, setNotificationStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle')
+
+  useEffect(() => {
+    notificationApi
+      .get()
+      .then((settings) => setNotifications(settings))
+      .catch(() => undefined)
+  }, [])
+
+  const toggleNotification = async (key: keyof NotificationSettings) => {
+    if (!notifications) return
+    const next = { ...notifications, [key]: !notifications[key] }
+    setNotifications(next)
+    setNotificationStatus('saving')
+    try {
+      await notificationApi.update({ [key]: next[key] })
+      setNotificationStatus('saved')
+    } catch {
+      setNotificationStatus('error')
+      setNotifications(notifications)
+    }
+  }
 
   // Populate form from user once loaded
   useEffect(() => {
@@ -282,6 +314,59 @@ export default function ProfilePage() {
               'Update Password'
             )}
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Bell className="h-4 w-4" /> Email Notifications
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {notifications ? (
+            <>
+              {[
+                {
+                  key: 'notifySettlement' as const,
+                  label: 'Trip settlement summaries',
+                },
+                {
+                  key: 'notifyInvitations' as const,
+                  label: 'Trip invitations',
+                },
+                {
+                  key: 'notifyNewExpenses' as const,
+                  label: 'New expenses',
+                },
+              ].map(({ key, label }) => (
+                <label
+                  key={key}
+                  className="flex items-center justify-between gap-3 text-sm text-gray-700"
+                >
+                  <span>{label}</span>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={notifications[key]}
+                    onChange={() => {
+                      void toggleNotification(key)
+                    }}
+                  />
+                </label>
+              ))}
+              {notificationStatus === 'error' && (
+                <p className="text-sm text-red-600">
+                  Could not save your preferences.
+                </p>
+              )}
+              {notificationStatus === 'saved' && (
+                <p className="text-sm text-green-600">Preferences saved.</p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-gray-500">Loading…</p>
+          )}
         </CardContent>
       </Card>
     </div>

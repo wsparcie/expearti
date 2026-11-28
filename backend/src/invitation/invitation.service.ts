@@ -16,6 +16,7 @@ import {
 import { OwnershipService } from "../auth/ownership.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateInvitationDto } from "./dto/create-invitation.dto";
 
@@ -28,6 +29,7 @@ export class InvitationService {
     private readonly database: DatabaseService,
     private readonly ownership: OwnershipService,
     private readonly emailQueue: EmailQueueService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private hash(token: string): string {
@@ -62,7 +64,10 @@ export class InvitationService {
     });
 
     const link = `${this.appUrl()}/invitations/${token}`;
-    if (dto.email !== undefined) {
+    if (
+      dto.email !== undefined &&
+      (await this.notifications.shouldNotify(dto.email, "invitations"))
+    ) {
       await this.emailQueue.addAuthEmailJob({
         to: dto.email,
         subject: `Invitation to "${trip.title}"`,

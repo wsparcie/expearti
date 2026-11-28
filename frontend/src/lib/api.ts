@@ -550,6 +550,21 @@ export const userApi = {
     api.delete(`/users/${encodeURIComponent(email)}`).then((res) => res.data),
 }
 
+export interface NotificationSettings {
+  notifyNewExpenses: boolean
+  notifySettlement: boolean
+  notifyInvitations: boolean
+}
+
+export const notificationApi = {
+  get: (): Promise<NotificationSettings> =>
+    api.get('/users/me/notifications').then((res) => res.data),
+  update: (
+    data: Partial<NotificationSettings>,
+  ): Promise<NotificationSettings> =>
+    api.patch('/users/me/notifications', data).then((res) => res.data),
+}
+
 export interface InvitationPreview {
   trip: {
     id: number
