@@ -167,7 +167,6 @@ describe("ExpenseService", () => {
         email: "payer@example.com",
       });
       mockNotifications.shouldNotify.mockResolvedValue(true);
-      mockEmailQueue.addAuthEmailJob.mockResolvedValue(undefined);
 
       await service.create(dto, adminUser);
 
@@ -194,7 +193,6 @@ describe("ExpenseService", () => {
         participants: [{ email: "other@example.com" }],
       });
       mockNotifications.shouldNotify.mockResolvedValue(false);
-      mockEmailQueue.addAuthEmailJob.mockResolvedValue(undefined);
 
       await service.create(dto, adminUser);
 
