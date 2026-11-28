@@ -12,6 +12,7 @@ import {
   Patch,
   Post,
   Query,
+  Request,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -26,6 +27,7 @@ import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
 import { RoleGuard } from "../auth/roles/role.guard";
 import { QueryParser } from "../parsers/parser";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateParticipantDto } from "./dto/create-participant.dto";
 import { ParticipantResponseDto } from "./dto/participant-response.dto";
 import { UpdateParticipantDto } from "./dto/update-participant.dto";
@@ -59,8 +61,11 @@ export class ParticipantController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
-  async create(@Body() createParticipantDto: CreateParticipantDto) {
-    return this.participantService.create(createParticipantDto);
+  async create(
+    @Request() request: { user: UserMetadata },
+    @Body() createParticipantDto: CreateParticipantDto,
+  ) {
+    return this.participantService.create(createParticipantDto, request.user);
   }
 
   @Get()
@@ -87,6 +92,7 @@ export class ParticipantController {
     description: "Include related data [trips, expenses]",
   })
   async findAll(
+    @Request() request: { user: UserMetadata },
     @Query("skip") skip?: string,
     @Query("take") take?: string,
     @Query("orderBy") orderBy?: string,
@@ -98,12 +104,15 @@ export class ParticipantController {
       orderBy: parsedOrderBy,
     } = QueryParser.parseQueryParameters({ skip, take, orderBy });
     const includeOptions = this.parseIncludeOptions(include);
-    return this.participantService.findAll({
-      skip: parsedSkip,
-      take: parsedTake,
-      orderBy: parsedOrderBy,
-      include: includeOptions,
-    });
+    return this.participantService.findAll(
+      {
+        skip: parsedSkip,
+        take: parsedTake,
+        orderBy: parsedOrderBy,
+        include: includeOptions,
+      },
+      request.user,
+    );
   }
 
   @Get(":id")
@@ -121,8 +130,11 @@ export class ParticipantController {
     status: 404,
     description: "Participant not found",
   })
-  async findOne(@Param("id", ParseIntPipe) id: number) {
-    return this.participantService.findOne(id);
+  async findOne(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.participantService.findOne(id, request.user);
   }
 
   @Patch(":id")
@@ -144,10 +156,15 @@ export class ParticipantController {
   @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
   async update(
+    @Request() request: { user: UserMetadata },
     @Param("id", ParseIntPipe) id: number,
     @Body() updateParticipantDto: UpdateParticipantDto,
   ) {
-    return this.participantService.update(id, updateParticipantDto);
+    return this.participantService.update(
+      id,
+      updateParticipantDto,
+      request.user,
+    );
   }
 
   @Delete(":id")
@@ -167,7 +184,10 @@ export class ParticipantController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
-  async remove(@Param("id", ParseIntPipe) id: number) {
-    return this.participantService.remove(id);
+  async remove(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.participantService.remove(id, request.user);
   }
 }

@@ -11,10 +11,12 @@ export class EmailService {
   private transporter: nodemailer.Transporter;
 
   constructor() {
+    const port = Number.parseInt(process.env.EMAIL_PORT ?? "587", 10);
     this.transporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST ?? "smtp.gmail.com",
-      port: Number.parseInt(process.env.EMAIL_PORT ?? "587", 10),
-      secure: process.env.EMAIL_PORT === "465",
+      port,
+      // Port 465 is implicit TLS (e.g. Resend); 587/25 use STARTTLS.
+      secure: port === 465,
       auth: {
         user: process.env.EMAIL_USER ?? "",
         pass: process.env.EMAIL_PASS ?? "",

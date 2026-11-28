@@ -26,8 +26,8 @@ import {
 import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
 import { RoleGuard } from "../auth/roles/role.guard";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { QueryParser } from "../parsers/parser";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateTripDto } from "./dto/create-trip.dto";
 import { TripResponseDto } from "./dto/trip-response.dto";
 import { UpdateTripDto } from "./dto/update-trip.dto";
@@ -61,8 +61,11 @@ export class TripController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
-  async create(@Body() createTripDto: CreateTripDto) {
-    return this.tripService.create(createTripDto);
+  async create(
+    @Request() request: { user: UserMetadata },
+    @Body() createTripDto: CreateTripDto,
+  ) {
+    return this.tripService.create(createTripDto, request.user);
   }
 
   @Get()
