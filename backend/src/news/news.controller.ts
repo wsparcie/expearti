@@ -1,16 +1,26 @@
-import { Role } from '@prisma/client';
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { Roles } from '../auth/roles/role.decorator';
-import { NewsService } from './news.service';
-import { CreateNewsDto } from './dto/create-news.dto';
-import { UpdateNewsDto } from './dto/update-news.dto';
+import { Role } from "@prisma/client";
 
-@Controller('news')
-@Roles(Role.ADMIN, Role.TRIPCOORD)
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from "@nestjs/common";
+
+import { Roles } from "../auth/roles/role.decorator";
+import { CreateNewsDto } from "./dto/create-news.dto";
+import { UpdateNewsDto } from "./dto/update-news.dto";
+import { NewsService } from "./news.service";
+
+@Controller("news")
 export class NewsController {
   constructor(private readonly newsService: NewsService) {}
 
   @Post()
+  @Roles(Role.ADMIN)
   async create(@Body() createNewsDto: CreateNewsDto) {
     return this.newsService.create(createNewsDto);
   }
@@ -20,18 +30,20 @@ export class NewsController {
     return this.newsService.findAll();
   }
 
-  @Get(':id')
-  async findOne(@Param('id') id: string) {
+  @Get(":id")
+  async findOne(@Param("id") id: string) {
     return this.newsService.findOne(+id);
   }
 
-  @Patch(':id')
-  async update(@Param('id') id: string, @Body() updateNewsDto: UpdateNewsDto) {
+  @Patch(":id")
+  @Roles(Role.ADMIN)
+  async update(@Param("id") id: string, @Body() updateNewsDto: UpdateNewsDto) {
     return this.newsService.update(+id, updateNewsDto);
   }
 
-  @Delete(':id')
-  async remove(@Param('id') id: string) {
+  @Delete(":id")
+  @Roles(Role.ADMIN)
+  async remove(@Param("id") id: string) {
     return this.newsService.remove(+id);
   }
 }

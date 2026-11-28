@@ -46,4 +46,59 @@ export class OwnershipService {
       throw new ForbiddenException("Only trip organizers can do this");
     }
   }
+
+  /**
+   * Participants are only usable by their creator, themselves, or people who
+   * already share a trip with them. This prevents linking arbitrary global
+   * participant ids to a trip/expense and then reading their data.
+   */
+  async assertParticipantsAccessible(
+    user: UserMetadata,
+    participantIds: number[],
+  ): Promise<void> {
+    if (this.isPrivileged(user) || participantIds.length === 0) {
+      return;
+    }
+    const uniqueIds = [...new Set(participantIds)];
+    const accessible = await this.database.participant.count({
+      where: {
+        id: { in: uniqueIds },
+        OR: [
+          { email: user.email },
+          { createdBy: user.email },
+          {
+            trips: {
+              some: { participants: { some: { email: user.email } } },
+            },
+          },
+        ],
+      },
+    });
+    if (accessible !== uniqueIds.length) {
+      throw new ForbiddenException(
+        "You cannot use participants outside your trips",
+      );
+    }
+  }
+
+  async assertExpensesAccessible(
+    user: UserMetadata,
+    expenseIds: number[],
+  ): Promise<void> {
+    if (this.isPrivileged(user) || expenseIds.length === 0) {
+      return;
+    }
+    const uniqueIds = [...new Set(expenseIds)];
+    const accessible = await this.database.expense.count({
+      where: {
+        id: { in: uniqueIds },
+        trip: { participants: { some: { email: user.email } } },
+      },
+    });
+    if (accessible !== uniqueIds.length) {
+      throw new ForbiddenException(
+        "You cannot use expenses outside your trips",
+      );
+    }
+  }
 }

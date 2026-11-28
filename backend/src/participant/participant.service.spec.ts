@@ -1,10 +1,12 @@
-import { ParticipantRole, ParticipantSex } from "@prisma/client";
+import { ParticipantRole, ParticipantSex, Role } from "@prisma/client";
 
 import { NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
+import { OwnershipService } from "../auth/ownership.service";
 import { DatabaseService } from "../database/database.service";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import type { CreateParticipantDto } from "./dto/create-participant.dto";
 import type { UpdateParticipantDto } from "./dto/update-participant.dto";
 import { ParticipantService } from "./participant.service";
@@ -13,10 +15,30 @@ const mockDatabaseService = {
   participant: {
     create: jest.fn(),
     findMany: jest.fn(),
-    findUnique: jest.fn(),
+    findFirst: jest.fn(),
     update: jest.fn(),
-    delete: jest.fn(),
   },
+};
+
+const mockOwnershipService = {
+  assertTripOwner: jest.fn(),
+  assertExpensesAccessible: jest.fn(),
+};
+
+const adminUser: UserMetadata = {
+  email: "admin@imejl.pl",
+  username: "admin",
+  role: Role.ADMIN,
+  note: null,
+  updatedAt: new Date(),
+  createdAt: new Date(),
+  isArchived: false,
+};
+
+const regularUser: UserMetadata = {
+  ...adminUser,
+  email: "user@imejl.pl",
+  role: Role.USER,
 };
 
 describe("ParticipantService", () => {
@@ -29,6 +51,10 @@ describe("ParticipantService", () => {
         {
           provide: DatabaseService,
           useValue: mockDatabaseService,
+        },
+        {
+          provide: OwnershipService,
+          useValue: mockOwnershipService,
         },
       ],
     }).compile();
@@ -45,7 +71,7 @@ describe("ParticipantService", () => {
   });
 
   describe("create", () => {
-    it("should create a participant", async () => {
+    it("should create a participant owned by the caller", async () => {
       const createParticipantDto: CreateParticipantDto = {
         name: "Adam",
         surname: "Nowak",
@@ -62,20 +88,18 @@ describe("ParticipantService", () => {
         id: 1,
         name: createParticipantDto.name,
         surname: createParticipantDto.surname,
-        role: createParticipantDto.role,
-        email: createParticipantDto.email,
-        phone: createParticipantDto.phone,
-        isAdult: createParticipantDto.isAdult,
-        sex: createParticipantDto.sex,
-        note: createParticipantDto.note,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isArchived: false,
       };
       mockDatabaseService.participant.create.mockResolvedValue(
         expectedParticipant,
       );
-      const result = await service.create(createParticipantDto);
+      const result = await service.create(createParticipantDto, adminUser);
+      expect(mockOwnershipService.assertTripOwner).toHaveBeenCalledWith(
+        adminUser,
+        1,
+      );
+      expect(
+        mockOwnershipService.assertExpensesAccessible,
+      ).toHaveBeenCalledWith(adminUser, [1]);
       expect(mockDatabaseService.participant.create).toHaveBeenCalledWith({
         data: {
           name: "Adam",
@@ -86,6 +110,7 @@ describe("ParticipantService", () => {
           isAdult: true,
           sex: ParticipantSex.MALE,
           note: "uczestnik",
+          createdBy: adminUser.email,
           trips: {
             connect: [{ id: 1 }],
           },
@@ -109,17 +134,12 @@ describe("ParticipantService", () => {
         id: 2,
         name: createParticipantDto.name,
         surname: createParticipantDto.surname,
-        role: createParticipantDto.role,
-        isAdult: createParticipantDto.isAdult,
-        sex: createParticipantDto.sex,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isArchived: false,
       };
       mockDatabaseService.participant.create.mockResolvedValue(
         expectedParticipant,
       );
-      const result = await service.create(createParticipantDto);
+      const result = await service.create(createParticipantDto, regularUser);
+      expect(mockOwnershipService.assertTripOwner).not.toHaveBeenCalled();
       expect(mockDatabaseService.participant.create).toHaveBeenCalledWith({
         data: {
           name: "Anna",
@@ -127,6 +147,7 @@ describe("ParticipantService", () => {
           role: ParticipantRole.PARTICIPANT,
           isAdult: true,
           sex: ParticipantSex.FEMALE,
+          createdBy: regularUser.email,
         },
       });
       expect(result).toEqual(expectedParticipant);
@@ -134,35 +155,12 @@ describe("ParticipantService", () => {
   });
 
   describe("findAll", () => {
-    it("should return an array of participants", async () => {
-      const expectedParticipants = [
-        {
-          id: 1,
-          name: "Adam",
-          surname: "Nowak",
-          role: ParticipantRole.PARTICIPANT,
-          sex: ParticipantSex.MALE,
-          isAdult: true,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          isArchived: false,
-        },
-        {
-          id: 2,
-          name: "Joanna",
-          surname: "Nowak",
-          role: ParticipantRole.GUIDE,
-          sex: ParticipantSex.FEMALE,
-          isAdult: true,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          isArchived: false,
-        },
-      ];
+    it("should return all participants for a privileged user", async () => {
+      const expectedParticipants = [{ id: 1, name: "Adam" }];
       mockDatabaseService.participant.findMany.mockResolvedValue(
         expectedParticipants,
       );
-      const result = await service.findAll();
+      const result = await service.findAll(undefined, adminUser);
       expect(mockDatabaseService.participant.findMany).toHaveBeenCalledWith({
         where: { isArchived: false },
         orderBy: undefined,
@@ -172,38 +170,49 @@ describe("ParticipantService", () => {
       });
       expect(result).toEqual(expectedParticipants);
     });
+
+    it("should scope participants to the caller's trips and creations", async () => {
+      mockDatabaseService.participant.findMany.mockResolvedValue([]);
+      await service.findAll(undefined, regularUser);
+      expect(mockDatabaseService.participant.findMany).toHaveBeenCalledWith({
+        where: {
+          isArchived: false,
+          OR: [
+            { email: regularUser.email },
+            { createdBy: regularUser.email },
+            {
+              trips: {
+                some: { participants: { some: { email: regularUser.email } } },
+              },
+            },
+          ],
+        },
+        orderBy: undefined,
+        skip: undefined,
+        take: undefined,
+        include: undefined,
+      });
+    });
   });
 
   describe("findOne", () => {
     it("should return a participant by id", async () => {
-      const expectedParticipant = {
-        id: 1,
-        name: "Adam",
-        surname: "Nowak",
-        role: ParticipantRole.PARTICIPANT,
-        sex: ParticipantSex.MALE,
-        isAdult: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isArchived: false,
-      };
-      mockDatabaseService.participant.findUnique.mockResolvedValue(
+      const expectedParticipant = { id: 1, name: "Adam" };
+      mockDatabaseService.participant.findFirst.mockResolvedValue(
         expectedParticipant,
       );
-      const result = await service.findOne(1);
-      expect(mockDatabaseService.participant.findUnique).toHaveBeenCalledWith({
+      const result = await service.findOne(1, adminUser);
+      expect(mockDatabaseService.participant.findFirst).toHaveBeenCalledWith({
         where: { id: 1 },
       });
       expect(result).toEqual(expectedParticipant);
     });
 
-    it("should return null if participant not found", async () => {
-      mockDatabaseService.participant.findUnique.mockResolvedValue(null);
-      const result = await service.findOne(999);
-      expect(mockDatabaseService.participant.findUnique).toHaveBeenCalledWith({
-        where: { id: 999 },
-      });
-      expect(result).toBeNull();
+    it("should throw NotFoundException when the participant is not visible", async () => {
+      mockDatabaseService.participant.findFirst.mockResolvedValue(null);
+      await expect(service.findOne(999, regularUser)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -218,19 +227,16 @@ describe("ParticipantService", () => {
       const expectedParticipant = {
         id: 1,
         name: "Zaktualizowany Adam",
-        surname: "Nowak",
-        role: ParticipantRole.PARTICIPANT,
-        email: "adam.zaktualizowany@imejl.pl",
-        sex: ParticipantSex.MALE,
-        isAdult: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isArchived: false,
       };
+      mockDatabaseService.participant.findFirst.mockResolvedValue({
+        id: 1,
+        trips: [],
+        expenses: [],
+      });
       mockDatabaseService.participant.update.mockResolvedValue(
         expectedParticipant,
       );
-      const result = await service.update(1, updateParticipantDto);
+      const result = await service.update(1, updateParticipantDto, adminUser);
       expect(mockDatabaseService.participant.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: {
@@ -249,21 +255,20 @@ describe("ParticipantService", () => {
         tripsIds: [1, 2],
         expensesIds: [3, 4],
       };
-      const expectedParticipant = {
+      const expectedParticipant = { id: 1, name: "Zaktualizowany Adam" };
+      mockDatabaseService.participant.findFirst.mockResolvedValue({
         id: 1,
-        name: "Zaktualizowany Adam",
-        surname: "Nowak",
-        role: ParticipantRole.PARTICIPANT,
-        sex: ParticipantSex.MALE,
-        isAdult: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isArchived: false,
-      };
+        trips: [],
+        expenses: [],
+      });
       mockDatabaseService.participant.update.mockResolvedValue(
         expectedParticipant,
       );
-      const result = await service.update(1, updateParticipantDto);
+      const result = await service.update(1, updateParticipantDto, adminUser);
+      expect(mockOwnershipService.assertTripOwner).toHaveBeenCalledTimes(2);
+      expect(
+        mockOwnershipService.assertExpensesAccessible,
+      ).toHaveBeenCalledWith(adminUser, [3, 4]);
       expect(mockDatabaseService.participant.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: {
@@ -278,29 +283,25 @@ describe("ParticipantService", () => {
       });
       expect(result).toEqual(expectedParticipant);
     });
+
+    it("should throw NotFoundException for an unauthorised participant", async () => {
+      mockDatabaseService.participant.findFirst.mockResolvedValue(null);
+      await expect(
+        service.update(1, { name: "Nope" }, regularUser),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 
   describe("remove", () => {
     it("should anonymise and archive a participant", async () => {
-      const existing = {
-        id: 1,
-        name: "Adam",
-        surname: "Nowak",
-        role: ParticipantRole.PARTICIPANT,
-        sex: ParticipantSex.MALE,
-        isAdult: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isArchived: false,
-      };
-      mockDatabaseService.participant.findUnique.mockResolvedValue(existing);
+      mockDatabaseService.participant.findFirst.mockResolvedValue({ id: 1 });
       mockDatabaseService.participant.update.mockResolvedValue({
-        ...existing,
+        id: 1,
         name: "Deleted",
         surname: "Participant",
         isArchived: true,
       });
-      const result = await service.remove(1);
+      const result = await service.remove(1, adminUser);
       expect(mockDatabaseService.participant.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: expect.objectContaining({
@@ -314,8 +315,8 @@ describe("ParticipantService", () => {
     });
 
     it("should throw NotFoundException when the participant does not exist", async () => {
-      mockDatabaseService.participant.findUnique.mockResolvedValue(null);
-      await expect(service.remove(999)).rejects.toThrow(
+      mockDatabaseService.participant.findFirst.mockResolvedValue(null);
+      await expect(service.remove(999, adminUser)).rejects.toThrow(
         NotFoundException,
       );
     });

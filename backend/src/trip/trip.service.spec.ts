@@ -6,8 +6,8 @@ import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
 import { OwnershipService } from "../auth/ownership.service";
-import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { DatabaseService } from "../database/database.service";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import type { CreateTripDto } from "./dto/create-trip.dto";
 import type { UpdateTripDto } from "./dto/update-trip.dto";
 import { TripService } from "./trip.service";
@@ -25,6 +25,8 @@ const mockDatabaseService = {
 const mockOwnershipService = {
   assertTripMember: jest.fn(),
   assertTripOwner: jest.fn(),
+  assertParticipantsAccessible: jest.fn(),
+  assertExpensesAccessible: jest.fn(),
 };
 
 const adminUser: UserMetadata = {
@@ -88,7 +90,10 @@ describe("TripService", () => {
         category: createTripDto.category,
       };
       mockDatabaseService.trip.create.mockResolvedValue(expectedTrip);
-      const result = await service.create(createTripDto);
+      const result = await service.create(createTripDto, adminUser);
+      expect(
+        mockOwnershipService.assertParticipantsAccessible,
+      ).toHaveBeenCalledWith(adminUser, [1, 2]);
       expect(mockDatabaseService.trip.create).toHaveBeenCalled();
       expect(result).toEqual(expectedTrip);
     });
@@ -155,7 +160,10 @@ describe("TripService", () => {
       const result = await service.update(1, adminUser, updateTripDto);
       expect(mockDatabaseService.trip.update).toHaveBeenCalledWith({
         where: { id: 1 },
-        data: { title: updateTripDto.title, destination: updateTripDto.destination },
+        data: {
+          title: updateTripDto.title,
+          destination: updateTripDto.destination,
+        },
       });
       expect(result).toEqual(expectedTrip);
     });
