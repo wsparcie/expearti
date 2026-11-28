@@ -108,8 +108,8 @@ describe("TripController", () => {
       const result = await controller.findAll(request);
       expect(mockTripService.findAll).toHaveBeenCalledWith(
         {
-          skip: undefined,
-          take: undefined,
+          skip: 0,
+          take: 100,
           orderBy: undefined,
           include: undefined,
         },

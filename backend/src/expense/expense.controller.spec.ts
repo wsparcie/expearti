@@ -90,8 +90,8 @@ describe("ExpenseController", () => {
       const result = await controller.findAll(request);
       expect(mockExpenseService.findAll).toHaveBeenCalledWith(
         {
-          skip: undefined,
-          take: undefined,
+          skip: 0,
+          take: 100,
           orderBy: undefined,
         },
         request.user,

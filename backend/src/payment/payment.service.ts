@@ -66,7 +66,14 @@ export class PaymentService {
     return this.transformPayment(payment);
   }
 
-  async findAll(user: UserMetadata): Promise<PaymentResponseDto[]> {
+  async findAll(
+    user: UserMetadata,
+    options?: {
+      skip?: number;
+      take?: number;
+      orderBy?: Record<string, string>;
+    },
+  ): Promise<PaymentResponseDto[]> {
     const where = this.isPrivileged(user)
       ? { isArchived: false }
       : {
@@ -75,7 +82,9 @@ export class PaymentService {
         };
     const payments = await this.databaseService.payment.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: options?.orderBy ?? { createdAt: "desc" },
+      skip: options?.skip,
+      take: options?.take,
     });
     return payments.map((payment) => this.transformPayment(payment));
   }
