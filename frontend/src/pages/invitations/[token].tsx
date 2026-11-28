@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { AlertCircle, CheckCircle, Users } from 'lucide-react'
-import { invitationApi, type InvitationPreview } from '@/lib/api'
+import { invitationApi  } from '@/lib/api'
+import type {InvitationPreview} from '@/lib/api';
 import { useAuth } from '@/components/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 
@@ -18,13 +19,13 @@ export default function InvitationPage() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (token === '') return
+    if (token === '') {return}
     setLoading(true)
     invitationApi
       .preview(token)
-      .then((data) => setPreview(data))
-      .catch(() => setError('This invitation is invalid, used or has expired.'))
-      .finally(() => setLoading(false))
+      .then((data) => { setPreview(data); })
+      .catch(() => { setError('This invitation is invalid, used or has expired.'); })
+      .finally(() => { setLoading(false); })
   }, [token])
 
   const accept = async () => {
@@ -62,21 +63,7 @@ export default function InvitationPage() {
           <div className="flex justify-center py-8">
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600" />
           </div>
-        ) : error !== '' ? (
-          <div className="text-center space-y-3">
-            <AlertCircle className="mx-auto h-12 w-12 text-red-500" />
-            <h2 className="text-xl font-bold text-gray-900">
-              Invitation unavailable
-            </h2>
-            <p className="text-sm text-gray-600">{error}</p>
-            <Link
-              href="/dashboard"
-              className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
-            >
-              Go to dashboard
-            </Link>
-          </div>
-        ) : (
+        ) : error === '' ? (
           <div className="space-y-5">
             <div className="text-center">
               <Users className="mx-auto h-12 w-12 text-indigo-500" />
@@ -136,6 +123,20 @@ export default function InvitationPage() {
                 </Button>
               </div>
             )}
+          </div>
+        ) : (
+          <div className="text-center space-y-3">
+            <AlertCircle className="mx-auto h-12 w-12 text-red-500" />
+            <h2 className="text-xl font-bold text-gray-900">
+              Invitation unavailable
+            </h2>
+            <p className="text-sm text-gray-600">{error}</p>
+            <Link
+              href="/dashboard"
+              className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
+            >
+              Go to dashboard
+            </Link>
           </div>
         )}
       </div>

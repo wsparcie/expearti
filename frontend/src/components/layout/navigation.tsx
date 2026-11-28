@@ -125,8 +125,7 @@ export function Navigation() {
             )
           })}
         </div>
-        {isPrivileged && (
-        <div className="mt-8 space-y-1">
+        {isPrivileged ? <div className="mt-8 space-y-1">
           <h3 className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
             Other
           </h3>
@@ -165,8 +164,7 @@ export function Navigation() {
               </Link>
             )
           })}
-        </div>
-        )}
+        </div> : null}
         <div className="mt-8 p-4 bg-gradient-to-r from-indigo-50 to-blue-50 rounded-lg border border-indigo-100">
           <div className="flex items-center space-x-3">
             <div className="flex-shrink-0">

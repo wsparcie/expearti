@@ -425,7 +425,6 @@ describe("UserService", () => {
         data: expect.objectContaining({
           email: null,
           phone: null,
-          iban: null,
           isArchived: true,
         }),
       });

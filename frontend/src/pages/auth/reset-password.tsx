@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { Lock, AlertCircle, CheckCircle } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { authApi } from '../../lib/api'
+import { ErrorBanner, SuccessBanner } from '../../components/ui/states'
 
 export default function ResetPassword() {
   const router = useRouter()
@@ -41,20 +42,14 @@ export default function ResetPassword() {
           </h2>
 
           {done ? (
-            <div className="p-4 bg-green-50 border border-green-200 rounded-lg flex items-center space-x-2 text-green-700">
-              <CheckCircle size={20} />
-              <span className="text-sm">
-                Password changed. You can now sign in.
-              </span>
-            </div>
+            <SuccessBanner>
+              Password changed. You can now sign in.
+            </SuccessBanner>
           ) : (
             <>
-              {error && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center space-x-2 text-red-700">
-                  <AlertCircle size={20} />
-                  <span className="text-sm">{error}</span>
-                </div>
-              )}
+              {error ? <div className="mb-6">
+                  <ErrorBanner>{error}</ErrorBanner>
+                </div> : null}
               <form onSubmit={handleSubmit} className="space-y-6">
                 {[
                   { label: 'New password', value: password, set: setPassword },
@@ -76,7 +71,7 @@ export default function ResetPassword() {
                         type="password"
                         required
                         value={field.value}
-                        onChange={(e) => field.set(e.target.value)}
+                        onChange={(e) => { field.set(e.target.value); }}
                         className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                       />
                     </div>
