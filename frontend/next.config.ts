@@ -24,9 +24,6 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  // Lint is run separately and is non-blocking in CI (existing debt); keep
-  // `next build` to type-checking only so the build isn't gated on lint.
-  eslint: { ignoreDuringBuilds: true },
   env: {
     NEXT_PUBLIC_API_URL:
       process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5001',

@@ -77,7 +77,7 @@ export default function CalendarPage() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateCalendarEventDto) => calendarApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       setShowForm(false)
       resetForm()
     },
@@ -87,7 +87,7 @@ export default function CalendarPage() {
     mutationFn: async ({ id, data }: { id: number; data: CreateCalendarEventDto }) =>
       calendarApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       setShowForm(false)
       setEditingId(null)
       resetForm()

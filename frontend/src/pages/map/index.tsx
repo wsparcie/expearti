@@ -94,7 +94,7 @@ export default function MapPage() {
   const createMutation = useMutation({
     mutationFn: async (data: CreateMapLocationDto) => mapApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['map'] })
+      void queryClient.invalidateQueries({ queryKey: ['map'] })
       setShowAddForm(false)
       setNewName('')
       setNewDesc('')
