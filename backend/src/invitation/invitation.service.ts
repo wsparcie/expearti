@@ -117,7 +117,7 @@ export class InvitationService {
     return { tripId: invitation.tripId };
   }
 
-  async decline(token: string, user: UserMetadata): Promise<void> {
+  async decline(token: string): Promise<void> {
     const invitation = await this.findPending(token);
     await this.database.tripInvitation.update({
       where: { id: invitation.id },

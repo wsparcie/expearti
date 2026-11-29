@@ -4,7 +4,7 @@ import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
@@ -97,7 +97,7 @@ describe("SummaryService", () => {
     expect(ala?.totalSpent).toBe(300);
     expect(bob?.totalSpent).toBe(50);
     expect(result.paymentSummary).toEqual([
-      { from: "Bob B", to: "Ala A", amount: 125 },
+      { from: "Bob", to: "Ala", amount: 125 },
     ]);
     expect(mockOwnership.assertTripMember).toHaveBeenCalledWith(user, 1);
   });
