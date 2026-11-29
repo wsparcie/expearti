@@ -75,7 +75,6 @@ describe("ParticipantService", () => {
       const createParticipantDto: CreateParticipantDto = {
         name: "Adam",
         role: ParticipantRole.PARTICIPANT,
-        email: "adam.nowak@imejl.pl",
         note: "uczestnik",
         tripsIds: [1],
         expensesIds: [1],
@@ -99,8 +98,7 @@ describe("ParticipantService", () => {
         data: {
           name: "Adam",
           role: ParticipantRole.PARTICIPANT,
-          email: "adam.nowak@imejl.pl",
-          note: "uczestnik",
+            note: "uczestnik",
           createdBy: adminUser.email,
           trips: {
             connect: [{ id: 1 }],
@@ -162,11 +160,15 @@ describe("ParticipantService", () => {
         where: {
           isArchived: false,
           OR: [
-            { email: regularUser.email },
+            { user: { some: { email: regularUser.email } } },
             { createdBy: regularUser.email },
             {
               trips: {
-                some: { participants: { some: { email: regularUser.email } } },
+                some: {
+                  participants: {
+                    some: { user: { some: { email: regularUser.email } } },
+                  },
+                },
               },
             },
           ],
@@ -204,7 +206,6 @@ describe("ParticipantService", () => {
     it("should update a participant", async () => {
       const updateParticipantDto: UpdateParticipantDto = {
         name: "Zaktualizowany Adam",
-        email: "adam.zaktualizowany@imejl.pl",
         updatedAt: new Date().toISOString(),
         isArchived: false,
       };
@@ -225,8 +226,7 @@ describe("ParticipantService", () => {
         where: { id: 1 },
         data: {
           name: "Zaktualizowany Adam",
-          email: "adam.zaktualizowany@imejl.pl",
-          updatedAt: updateParticipantDto.updatedAt,
+            updatedAt: updateParticipantDto.updatedAt,
           isArchived: false,
         },
       });

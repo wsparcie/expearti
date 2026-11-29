@@ -50,8 +50,8 @@ const trip = {
   startDate: null,
   endDate: null,
   participants: [
-    { id: 1, name: "Ala", email: "a@example.com" },
-    { id: 2, name: "Bob", email: "b@example.com" },
+    { id: 1, name: "Ala", user: [{ email: "a@example.com" }] },
+    { id: 2, name: "Bob", user: [{ email: "b@example.com" }] },
   ],
   expenses: [
     { id: 1, amount: 100, amountPLN: 300, currency: "EUR", participantId: 1 },

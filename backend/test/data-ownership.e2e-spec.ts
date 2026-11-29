@@ -85,22 +85,28 @@ describe("Data ownership (e2e)", () => {
       .set(authHeader(ownerToken))
       .send({
         name: "Owner",
-        email: ownerEmail,
         role: ParticipantRole.ORGANIZER,
       })
       .expect(201);
     ownerParticipantId = idFrom(ownerParticipant);
+    await testPrisma.user.update({
+      where: { email: ownerEmail },
+      data: { participantId: ownerParticipantId },
+    });
 
     const otherParticipant = await request(app.getHttpServer())
       .post("/participant")
       .set(authHeader(otherToken))
       .send({
         name: "Other",
-        email: otherEmail,
         role: ParticipantRole.PARTICIPANT,
       })
       .expect(201);
     otherParticipantId = idFrom(otherParticipant);
+    await testPrisma.user.update({
+      where: { email: otherEmail },
+      data: { participantId: otherParticipantId },
+    });
 
     const trip = await request(app.getHttpServer())
       .post("/trip")
