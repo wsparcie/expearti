@@ -35,7 +35,6 @@ function saveMessages(participantId: number, msgs: Message[]) {
     all[participantId] = msgs
     localStorage.setItem(STORAGE_KEY, JSON.stringify(all))
   } catch {
-    // ignore
   }
 }
 
@@ -69,7 +68,6 @@ export default function MessagesPage() {
     },
   })
 
-  // Load messages when selected participant changes
   useEffect(() => {
     if (selected) {
       setMessages(loadMessages(selected.id))
@@ -77,7 +75,6 @@ export default function MessagesPage() {
     }
   }, [selected?.id])
 
-  // Scroll to bottom whenever messages change
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])

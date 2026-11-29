@@ -129,10 +129,6 @@ export class SummaryService {
     return await this.calculateTripSummary(trip);
   }
 
-  /**
-   * PLN value for an expense: use the rate stored at creation when present,
-   * otherwise convert with the current rate (legacy rows).
-   */
   private async toPln(expense: {
     amount: unknown;
     amountPLN: unknown;

@@ -226,11 +226,6 @@ export class ParticipantService {
     });
   }
 
-  /**
-   * Deletion path for participants (incl. people without an account). We keep
-   * the row so shared trips/expenses stay consistent, but strip personal data
-   * and archive it out of the lists.
-   */
   async remove(id: number, user: UserMetadata) {
     const participant = await this.database.participant.findFirst({
       where: { id, ...this.manageableWhere(user) },

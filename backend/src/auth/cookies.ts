@@ -26,7 +26,6 @@ export function parseCookie(
   return undefined;
 }
 
-/** Store the session in HttpOnly cookies so page JS cannot read the tokens. */
 export function setAuthCookies(
   response: Response,
   tokens: { token: string; refreshToken: string },

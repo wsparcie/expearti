@@ -758,8 +758,6 @@ export const recommendationApi = {
     api.delete(`/recommendation/${id}`).then((res) => res.data),
 }
 
-// The session lives in HttpOnly cookies set by the API; page JS never stores
-// or reads the tokens. Remove anything persisted by older app versions.
 export const tokenManager = {
   removeLegacyTokens: () => {
     if (typeof window === 'undefined') {return}
@@ -780,7 +778,6 @@ api.interceptors.response.use(
       | undefined
     const url = typeof config?.url === 'string' ? config.url : ''
 
-    // One cookie-based refresh attempt for normal API calls.
     if (
       status === 401 &&
       config !== undefined &&
@@ -792,7 +789,6 @@ api.interceptors.response.use(
         await api.post('/auth/refresh', {})
         return await api.request(config)
       } catch {
-        // fall through to the error handling below
       }
     }
 

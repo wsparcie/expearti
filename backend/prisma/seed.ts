@@ -11,10 +11,6 @@ import { hash } from "bcrypt";
 
 const prisma = new PrismaClient();
 
-/**
- * Reference data: safe to run on any database, any number of times.
- * Currencies are upserted so a real deployment always has rates to work with.
- */
 const CURRENCIES: { code: string; name: string; currentRate: string }[] = [
   { code: "EUR", name: "Euro", currentRate: "4.3250" },
   { code: "USD", name: "United States Dollar", currentRate: "4.0150" },
@@ -50,10 +46,6 @@ async function seedReferenceData() {
   console.log(`Reference data: ${CURRENCIES.length.toString()} currencies ready.`);
 }
 
-/**
- * Demo data: destructive. Only runs when SEED_DEMO_DATA=true and no users exist,
- * so it can never wipe a real deployment. All data below is made up.
- */
 async function seedDemoData() {
   const userCount = await prisma.user.count();
   if (userCount > 0) {

@@ -13,7 +13,6 @@ export function Layout({ children }: LayoutProps) {
   const { isAuthenticated, loading } = useAuth()
   const router = useRouter()
 
-  // Marketing landing: no app sidebar or padded container on the home route.
   const isLanding = router.pathname === '/'
 
   if (isLanding) {

@@ -1,7 +1,5 @@
 import { solvro } from "@solvro/config/eslint";
 
-// `solvro()` brings @solvro's strict config. We keep correctness/a11y rules as
-// errors and demote the noisy opinionated/type-nuisance rules to warnings.
 export default solvro(
   {
     files: ["**/*.{ts,tsx}"],
@@ -48,7 +46,6 @@ export default solvro(
     },
   },
   {
-    // Config files are CommonJS by design.
     files: ["*.config.{js,cjs}", "tailwind.config.js", "postcss.config.js"],
     rules: {
       "unicorn/prefer-module": "off",
