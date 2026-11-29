@@ -53,6 +53,25 @@ tree, but the value still exists in earlier commits. Do both:
    Then have everyone re-clone. Create the secret out of band
    (`kubectl create secret generic postgresql-secret --from-literal=...`).
 
+## Cloudflare Access path bypass (semicolon)
+
+Cloudflare Access path rules can be bypassed with a path-confusion payload such
+as `GET /api/admin;/health`: some proxies/edge rules match the first segment but
+forward the raw path (including the `;`) to the origin. Do **not** rely on a
+Cloudflare Access rule scoped to `/api/admin*` alone to protect admin endpoints.
+
+Required steps:
+
+1. Put Cloudflare Access in front of the **whole** host, or at least the whole
+   `/api` prefix, rather than individual admin sub-paths.
+2. Normalise/deny suspicious paths at the edge before they reach the origin:
+   reject any request whose decoded path contains `;` or a repeated `//` segment
+   (e.g. a Cloudflare transform/WAF rule or an nginx `location` that matches and
+   `return 403` on `;`).
+3. Keep the application-level controls as the real boundary: the API's global
+   auth guard and role guard (admin routes require `Role.ADMIN`) must be the
+   last line of defence, not the Cloudflare Access rule.
+
 ## Public exposure (G34)
 
 Only after A/B are verified:
@@ -61,6 +80,7 @@ Only after A/B are verified:
    rule and the Coolify port rule).
 2. `real_ip` from `CF-Connecting-IP` at the proxy; keep `app.set('trust proxy')`
    and the throttler's CF handling.
-3. Cloudflare Access in front of any admin paths.
+3. Cloudflare Access in front of any admin paths (see the semicolon-bypass
+   section above — scope it to the whole host/prefix, not sub-paths).
 4. Run an outside smoke test (login, create trip, add expense, settlement, export,
    `/health`) and a pentest against a **backed-up** database.

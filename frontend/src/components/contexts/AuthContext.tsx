@@ -127,21 +127,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         note: note || undefined,
       }
       await authApi.register(registerData)
-      try {
-        const userData = await userApi.getMe()
-        setUser(userData)
-      } catch {
-        setUser({
-          email,
-          username: username || null,
-          role: 'USER',
-          note: note || null,
-          updatedAt: new Date(),
-          createdAt: new Date(),
-          isArchived: false,
-        })
-      }
-      void router.replace('/dashboard')
+      // Registration does not sign the user in: they must verify their email
+      // first. The register page shows a confirmation and a link to sign in.
     } catch (error: unknown) {
       console.error('Registration failed:', error)
       const errorMessage =
