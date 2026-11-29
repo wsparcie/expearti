@@ -8,12 +8,6 @@ export class ParticipantExpenseDto {
   name: string;
 
   @ApiProperty()
-  surname: string;
-
-  @ApiProperty()
-  email: string;
-
-  @ApiProperty()
   totalSpent: number;
 
   @ApiProperty()

@@ -39,7 +39,7 @@ function saveMessages(participantId: number, msgs: Message[]) {
 }
 
 function getInitials(p: Participant): string {
-  return `${p.name.charAt(0)}${p.surname.charAt(0)}`.toUpperCase()
+  return p.name.slice(0, 2).toUpperCase()
 }
 
 function formatTime(iso: string) {
@@ -80,7 +80,7 @@ export default function MessagesPage() {
   }, [messages])
 
   const filtered = participants.filter((p) =>
-    `${p.name} ${p.surname}`.toLowerCase().includes(search.toLowerCase()),
+    p.name.toLowerCase().includes(search.toLowerCase()),
   )
 
   const lastMessageFor = (p: Participant) => {
@@ -157,7 +157,7 @@ export default function MessagesPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-medium text-gray-900 truncate">
-                        {p.name} {p.surname}
+                        {p.name}
                       </p>
                       {last ? (
                         <p className="text-xs text-gray-400 truncate">
@@ -166,7 +166,7 @@ export default function MessagesPage() {
                         </p>
                       ) : (
                         <p className="text-xs text-gray-400 truncate">
-                          {p.email ?? p.role}
+                          {p.role}
                         </p>
                       )}
                     </div>
@@ -189,10 +189,10 @@ export default function MessagesPage() {
                   </div>
                   <div>
                     <p className="font-semibold text-gray-900">
-                      {selected.name} {selected.surname}
+                      {selected.name}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {selected.email ?? selected.role}
+                      {selected.role}
                     </p>
                   </div>
                 </div>

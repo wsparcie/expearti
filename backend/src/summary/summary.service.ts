@@ -37,6 +37,7 @@ export class SummaryService {
       include: {
         participants: {
           where: { isArchived: false },
+          include: { user: { select: { email: true } } },
         },
         expenses: {
           where: { isArchived: false },
@@ -60,22 +61,20 @@ export class SummaryService {
       participantExpenses: summary.participantExpenses,
       paymentSummary: summary.paymentSummary,
     };
-    const validParticipants = trip.participants.filter(
-      (participant) =>
-        participant.email !== null && participant.email.length > 0,
+    const accounts = trip.participants.flatMap((participant) =>
+      participant.user.map((account) => ({
+        email: account.email,
+        name: participant.name,
+      })),
     );
     const recipients = await Promise.all(
-      validParticipants.map(async (participant) => {
-        const email = participant.email;
-        if (email === null) {
-          return null;
-        }
+      accounts.map(async ({ email, name }) => {
         if (!(await this.notifications.shouldNotify(email, "settlement"))) {
           return null;
         }
         return {
           to: email,
-          recipientName: `${participant.name} ${participant.surname}`,
+          recipientName: name,
           tripSummary: emailData,
           unsubscribeUrl: await this.notifications.buildUnsubscribeUrl(
             email,
@@ -168,8 +167,6 @@ export class SummaryService {
     participants: {
       id: number;
       name: string;
-      surname: string;
-      email: string | null;
     }[];
   }): Promise<TripSummaryResponseDto> {
     let totalExpensesPLN = 0;
@@ -191,8 +188,6 @@ export class SummaryService {
       {
         participantId: number;
         name: string;
-        surname: string;
-        email: string;
         totalSpent: number;
         expenseCount: number;
       }
@@ -201,8 +196,6 @@ export class SummaryService {
       participantExpenseMap.set(participant.id, {
         participantId: participant.id,
         name: participant.name,
-        surname: participant.surname,
-        email: participant.email ?? "",
         totalSpent: 0,
         expenseCount: 0,
       });
@@ -231,7 +224,7 @@ export class SummaryService {
       totalExpensesPLN / Math.max(trip.participants.length, 1);
     const paymentSummary: { from: string; to: string; amount: number }[] = [];
     const balances = participantExpenses.map((p) => ({
-      name: `${p.name} ${p.surname}`,
+      name: p.name,
       balance: p.totalSpent - averagePerPerson,
     }));
     const creditors = balances

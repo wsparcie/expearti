@@ -4,10 +4,8 @@ import {
   tripApi,
   participantApi,
   expenseApi,
-  summaryApi
-  
-  
-  
+  summaryApi,
+  invitationApi,
 } from '@/lib/api'
 import type { Participant, Expense} from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +25,8 @@ import { formatDate, formatCurrency } from '@/lib/utils'
 import { useState } from 'react'
 
 export default function TripDetailPage() {
+  const [inviteLink, setInviteLink] = useState<string | null>(null)
+  const [inviteError, setInviteError] = useState(false)
   const router = useRouter()
   const { id } = router.query
   const queryClient = useQueryClient()
@@ -291,7 +291,7 @@ export default function TripDetailPage() {
                           {participant.name}
                         </h4>
                         <p className="text-sm text-gray-600">
-                          {participant.email}
+                          {participant.role}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -317,6 +317,36 @@ export default function TripDetailPage() {
                   ))}
                 </div>
               )}
+              <div className="mt-4 border-t pt-4 space-y-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-md"
+                  onClick={() => {
+                    setInviteError(false)
+                    invitationApi
+                      .create(Number(id))
+                      .then((result) => { setInviteLink(result.link); })
+                      .catch(() => { setInviteError(true); })
+                  }}
+                >
+                  Create invite link
+                </Button>
+                {inviteLink ? (
+                  <input
+                    readOnly
+                    value={inviteLink}
+                    onFocus={(e) => { e.target.select(); }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                  />
+                ) : null}
+                {inviteError ? (
+                  <p className="text-sm text-red-600">Could not create the invite link.</p>
+                ) : null}
+                <p className="text-xs text-gray-500">
+                  Share the link yourself. It expires in 7 days and no email address is stored.
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -392,7 +422,7 @@ export default function TripDetailPage() {
                         className="flex justify-between text-sm py-1"
                       >
                         <span className="text-gray-700">
-                          {person.name} {person.surname}
+                          {person.name}
                         </span>
                         <span className="font-medium text-gray-900">
                           {formatCurrency(person.totalSpent)}

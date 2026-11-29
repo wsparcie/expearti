@@ -209,7 +209,7 @@ export default function ProfilePage() {
               onChange={(e) =>
                 { setProfileForm({ ...profileForm, note: e.target.value }); }
               }
-              placeholder="A short bio or note about yourself…"
+              placeholder="A short note (do not enter personal data)"
             />
           </div>
 

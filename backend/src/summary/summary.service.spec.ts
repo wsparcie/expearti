@@ -4,7 +4,7 @@ import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
@@ -50,8 +50,8 @@ const trip = {
   startDate: null,
   endDate: null,
   participants: [
-    { id: 1, name: "Ala", surname: "A", email: "a@example.com" },
-    { id: 2, name: "Bob", surname: "B", email: "b@example.com" },
+    { id: 1, name: "Ala", user: [{ email: "a@example.com" }] },
+    { id: 2, name: "Bob", user: [{ email: "b@example.com" }] },
   ],
   expenses: [
     { id: 1, amount: 100, amountPLN: 300, currency: "EUR", participantId: 1 },
@@ -97,7 +97,7 @@ describe("SummaryService", () => {
     expect(ala?.totalSpent).toBe(300);
     expect(bob?.totalSpent).toBe(50);
     expect(result.paymentSummary).toEqual([
-      { from: "Bob B", to: "Ala A", amount: 125 },
+      { from: "Bob", to: "Ala", amount: 125 },
     ]);
     expect(mockOwnership.assertTripMember).toHaveBeenCalledWith(user, 1);
   });

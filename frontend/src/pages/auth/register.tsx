@@ -298,6 +298,18 @@ export default function Register() {
             </button>
           </form>
 
+          <p className="mt-4 text-center text-xs text-gray-500">
+            By creating an account you accept the{' '}
+            <Link href="/terms" className="underline">
+              Terms
+            </Link>{' '}
+            and the{' '}
+            <Link href="/privacy" className="underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
               Already have an account?{' '}

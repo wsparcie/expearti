@@ -1,6 +1,5 @@
 import {
   ParticipantRole,
-  ParticipantSex,
   Role,
   TripCategory,
 } from "@prisma/client";
@@ -86,28 +85,28 @@ describe("Data ownership (e2e)", () => {
       .set(authHeader(ownerToken))
       .send({
         name: "Owner",
-        surname: "Person",
-        email: ownerEmail,
         role: ParticipantRole.ORGANIZER,
-        sex: ParticipantSex.OTHER,
-        isAdult: true,
       })
       .expect(201);
     ownerParticipantId = idFrom(ownerParticipant);
+    await testPrisma.user.update({
+      where: { email: ownerEmail },
+      data: { participantId: ownerParticipantId },
+    });
 
     const otherParticipant = await request(app.getHttpServer())
       .post("/participant")
       .set(authHeader(otherToken))
       .send({
         name: "Other",
-        surname: "Person",
-        email: otherEmail,
         role: ParticipantRole.PARTICIPANT,
-        sex: ParticipantSex.OTHER,
-        isAdult: true,
       })
       .expect(201);
     otherParticipantId = idFrom(otherParticipant);
+    await testPrisma.user.update({
+      where: { email: otherEmail },
+      data: { participantId: otherParticipantId },
+    });
 
     const trip = await request(app.getHttpServer())
       .post("/trip")

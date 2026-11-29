@@ -387,7 +387,7 @@ export default function ActivitiesPage() {
                     <option value="">Select a participant</option>
                     {participants?.map((participant: Participant) => (
                       <option key={participant.id} value={participant.id}>
-                        {participant.name} {participant.surname}
+                        {participant.name}
                       </option>
                     ))}
                   </select>

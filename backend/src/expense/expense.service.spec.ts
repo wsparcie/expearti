@@ -161,10 +161,10 @@ describe("ExpenseService", () => {
       });
       mockDatabaseService.trip.findUnique.mockResolvedValue({
         title: "Trip",
-        participants: [{ email: "other@example.com" }],
+        participants: [{ user: [{ email: "other@example.com" }] }],
       });
       mockDatabaseService.participant.findUnique.mockResolvedValue({
-        email: "payer@example.com",
+        user: [{ email: "payer@example.com" }],
       });
       mockNotifications.shouldNotify.mockResolvedValue(true);
 
@@ -190,7 +190,7 @@ describe("ExpenseService", () => {
       });
       mockDatabaseService.trip.findUnique.mockResolvedValue({
         title: "Trip",
-        participants: [{ email: "other@example.com" }],
+        participants: [{ user: [{ email: "other@example.com" }] }],
       });
       mockNotifications.shouldNotify.mockResolvedValue(false);
 

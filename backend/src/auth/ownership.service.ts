@@ -20,7 +20,7 @@ export class OwnershipService {
     const trip = await this.database.trip.findFirst({
       where: {
         id: tripId,
-        participants: { some: { email: user.email } },
+        participants: { some: { user: { some: { email: user.email } } } },
       },
       select: { id: true },
     });
@@ -37,7 +37,10 @@ export class OwnershipService {
       where: {
         id: tripId,
         participants: {
-          some: { email: user.email, role: ParticipantRole.ORGANIZER },
+          some: {
+            user: { some: { email: user.email } },
+            role: ParticipantRole.ORGANIZER,
+          },
         },
       },
       select: { id: true },
@@ -59,11 +62,11 @@ export class OwnershipService {
       where: {
         id: { in: uniqueIds },
         OR: [
-          { email: user.email },
+          { user: { some: { email: user.email } } },
           { createdBy: user.email },
           {
             trips: {
-              some: { participants: { some: { email: user.email } } },
+              some: { participants: { some: { user: { some: { email: user.email } } } } },
             },
           },
         ],
@@ -87,7 +90,7 @@ export class OwnershipService {
     const accessible = await this.database.expense.count({
       where: {
         id: { in: uniqueIds },
-        trip: { participants: { some: { email: user.email } } },
+        trip: { participants: { some: { user: { some: { email: user.email } } } } },
       },
     });
     if (accessible !== uniqueIds.length) {
