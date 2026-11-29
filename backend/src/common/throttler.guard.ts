@@ -1,11 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
 
-/**
- * Rate-limit keyed on the real client IP. Behind Cloudflare the origin sees the
- * edge IP, so prefer CF-Connecting-IP, then the first X-Forwarded-For hop, then
- * the socket address.
- */
 @Injectable()
 export class RealIpThrottlerGuard extends ThrottlerGuard {
   protected getTracker(request: Record<string, any>): Promise<string> {

@@ -68,7 +68,6 @@ export default function MapPage() {
             `${city}${city && data.address.country ? ', ' : ''}${data.address.country ?? ''}`,
           )
         } catch {
-          // ignore reverse geocode failure
         }
       },
       () => {

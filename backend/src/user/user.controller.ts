@@ -130,7 +130,6 @@ export class UserController {
   ): Promise<UserMetadata> {
     const isSelf = request.user.email === email;
     if (!isSelf && request.user.role !== Role.ADMIN) {
-      // Same response whether or not the user exists (no enumeration).
       throw new NotFoundException("User not found");
     }
     try {

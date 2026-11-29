@@ -92,7 +92,6 @@ export class ExpenseService {
     try {
       await this.notifyNewExpense(expense);
     } catch {
-      // A failed notification must never fail the expense itself.
     }
 
     return this.transformExpense(expense);
@@ -227,8 +226,6 @@ export class ExpenseService {
   private async addCurrencyInfo(
     expense: ExpenseMetadata,
   ): Promise<ExpenseMetadata> {
-    // Prefer the rate stored when the expense was created; only fall back to a
-    // live conversion for legacy rows that predate the stored rate.
     if (
       expense.amount !== null &&
       (expense.amountInPLN === null || expense.amountInPLN === undefined)

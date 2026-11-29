@@ -47,11 +47,6 @@ export class OwnershipService {
     }
   }
 
-  /**
-   * Participants are only usable by their creator, themselves, or people who
-   * already share a trip with them. This prevents linking arbitrary global
-   * participant ids to a trip/expense and then reading their data.
-   */
   async assertParticipantsAccessible(
     user: UserMetadata,
     participantIds: number[],

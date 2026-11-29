@@ -69,7 +69,6 @@ export default function ProfilePage() {
     }
   }
 
-  // Populate form from user once loaded
   useEffect(() => {
     if (user) {
       setProfileForm({

@@ -10,7 +10,6 @@ export interface ParsedQueryParameters {
   orderBy?: Record<string, string>;
 }
 
-/** Never return whole tables: bounded page size for every list endpoint. */
 export const DEFAULT_PAGE_SIZE = 100;
 export const MAX_PAGE_SIZE = 100;
 

@@ -35,7 +35,6 @@ const MONTHS = [
   'December',
 ]
 
-/** Compare a calendar day against an event's date range using plain string comparison */
 function dayInRange(
   year: number,
   month: number,
@@ -102,7 +101,6 @@ export default function CalendarPage() {
   const resetForm = () =>
     { setForm({ title: '', description: '', startDate: '', endDate: '' }); }
 
-  // Build month grid
   const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay()
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
   const gridDays: (number | null)[] = []

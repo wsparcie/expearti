@@ -35,7 +35,6 @@ function buildNotifications(
   const now = new Date()
   const notes: Notification[] = []
 
-  // Upcoming activities in the next 7 days
   for (const a of activities) {
     if (!a.startDate || a.isArchived) {continue}
     const start = new Date(a.startDate)
@@ -51,7 +50,6 @@ function buildNotifications(
     }
   }
 
-  // Budget warnings: expense amount exceeds trip budget
   for (const trip of trips) {
     if (trip.isArchived || !trip.budget) {continue}
     const tripExpenses = expenses.filter(
@@ -77,7 +75,6 @@ function buildNotifications(
     }
   }
 
-  // Trips starting soon (next 3 days)
   for (const trip of trips) {
     if (!trip.startDate || trip.isArchived) {continue}
     const start = new Date(trip.startDate)
@@ -93,7 +90,6 @@ function buildNotifications(
     }
   }
 
-  // Sort: warnings first, then by date desc
   return notes.sort((a, b) => {
     if (a.type === 'warning' && b.type !== 'warning') {return -1}
     if (a.type !== 'warning' && b.type === 'warning') {return 1}
