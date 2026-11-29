@@ -12,7 +12,7 @@ import type { TestingModule } from "@nestjs/testing";
 
 import { OwnershipService } from "../auth/ownership.service";
 import { DatabaseService } from "../database/database.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { InvitationService } from "./invitation.service";
 
 const mockDatabase = {

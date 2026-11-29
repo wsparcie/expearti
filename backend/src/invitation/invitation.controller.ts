@@ -50,9 +50,8 @@ export class InvitationController {
   @ApiBearerAuth("access-token")
   async decline(
     @Param("token") token: string,
-    @Request() request: { user: UserMetadata },
   ): Promise<{ message: string }> {
-    await this.invitationService.decline(token, request.user);
+    await this.invitationService.decline(token);
     return { message: "Invitation declined" };
   }
 
