@@ -48,7 +48,7 @@ export class ActivityService {
       ...options?.where,
       ...(this.isPrivileged(user)
         ? {}
-        : { trip: { participants: { some: { email: user.email } } } }),
+        : { trip: { participants: { some: { user: { some: { email: user.email } } } } } }),
     };
     return this.database.activity.findMany({
       where,

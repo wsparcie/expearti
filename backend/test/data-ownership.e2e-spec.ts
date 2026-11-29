@@ -1,6 +1,5 @@
 import {
   ParticipantRole,
-  ParticipantSex,
   Role,
   TripCategory,
 } from "@prisma/client";
@@ -86,11 +85,8 @@ describe("Data ownership (e2e)", () => {
       .set(authHeader(ownerToken))
       .send({
         name: "Owner",
-        surname: "Person",
         email: ownerEmail,
         role: ParticipantRole.ORGANIZER,
-        sex: ParticipantSex.OTHER,
-        isAdult: true,
       })
       .expect(201);
     ownerParticipantId = idFrom(ownerParticipant);
@@ -100,11 +96,8 @@ describe("Data ownership (e2e)", () => {
       .set(authHeader(otherToken))
       .send({
         name: "Other",
-        surname: "Person",
         email: otherEmail,
         role: ParticipantRole.PARTICIPANT,
-        sex: ParticipantSex.OTHER,
-        isAdult: true,
       })
       .expect(201);
     otherParticipantId = idFrom(otherParticipant);

@@ -424,7 +424,6 @@ describe("UserService", () => {
         where: { email: "uzytkownik@imejl.pl" },
         data: expect.objectContaining({
           email: null,
-          phone: null,
           isArchived: true,
         }),
       });

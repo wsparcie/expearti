@@ -2,7 +2,6 @@ import {
   ActivityCategory,
   ExpenseCategory,
   ParticipantRole,
-  ParticipantSex,
   PrismaClient,
   Role,
   TripCategory,
@@ -119,11 +118,6 @@ async function seedDemoData() {
       data: {
         role: ParticipantRole.ORGANIZER,
         name: "Jan",
-        surname: "Kowalski",
-        email: "jan.kowalski@example.com",
-        phone: "+48 123 456 789",
-        isAdult: true,
-        sex: ParticipantSex.MALE,
       },
     }),
 
@@ -131,11 +125,6 @@ async function seedDemoData() {
       data: {
         role: ParticipantRole.PARTICIPANT,
         name: "Anna",
-        surname: "Kowalska",
-        email: "anna.kowalska@example.com",
-        phone: "+48 987 654 321",
-        isAdult: true,
-        sex: ParticipantSex.FEMALE,
       },
     }),
 
@@ -143,10 +132,6 @@ async function seedDemoData() {
       data: {
         role: ParticipantRole.PARTICIPANT,
         name: "Paweł",
-        surname: "Kowalski",
-        email: "panpawel@example.com",
-        isAdult: true,
-        sex: ParticipantSex.MALE,
         note: "Student bez budżetu",
       },
     }),
@@ -155,11 +140,6 @@ async function seedDemoData() {
       data: {
         role: ParticipantRole.GUEST,
         name: "Kasia",
-        surname: "Gość",
-        email: "kasia.gosc@example.com",
-        phone: "+48 888 999 000",
-        isAdult: true,
-        sex: ParticipantSex.FEMALE,
       },
     }),
 
@@ -167,11 +147,6 @@ async function seedDemoData() {
       data: {
         role: ParticipantRole.VOLUNTEER,
         name: "Tomek",
-        surname: "Pomocnik",
-        email: "tomek.pomocnik@example.com",
-        phone: "+48 111 222 333",
-        isAdult: true,
-        sex: ParticipantSex.MALE,
       },
     }),
 
@@ -179,9 +154,6 @@ async function seedDemoData() {
       data: {
         role: ParticipantRole.ORGANIZER,
         name: "wsparcie",
-        surname: "dev",
-        email: "support@example.com",
-        sex: ParticipantSex.MALE,
       },
     }),
   ]);

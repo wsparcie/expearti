@@ -1,4 +1,4 @@
-import { ParticipantRole, ParticipantSex, Role } from "@prisma/client";
+import { ParticipantRole, Role } from "@prisma/client";
 
 import { NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -74,12 +74,8 @@ describe("ParticipantService", () => {
     it("should create a participant owned by the caller", async () => {
       const createParticipantDto: CreateParticipantDto = {
         name: "Adam",
-        surname: "Nowak",
         role: ParticipantRole.PARTICIPANT,
         email: "adam.nowak@imejl.pl",
-        phone: "123456789",
-        isAdult: true,
-        sex: ParticipantSex.MALE,
         note: "uczestnik",
         tripsIds: [1],
         expensesIds: [1],
@@ -87,7 +83,6 @@ describe("ParticipantService", () => {
       const expectedParticipant = {
         id: 1,
         name: createParticipantDto.name,
-        surname: createParticipantDto.surname,
       };
       mockDatabaseService.participant.create.mockResolvedValue(
         expectedParticipant,
@@ -103,12 +98,8 @@ describe("ParticipantService", () => {
       expect(mockDatabaseService.participant.create).toHaveBeenCalledWith({
         data: {
           name: "Adam",
-          surname: "Nowak",
           role: ParticipantRole.PARTICIPANT,
           email: "adam.nowak@imejl.pl",
-          phone: "123456789",
-          isAdult: true,
-          sex: ParticipantSex.MALE,
           note: "uczestnik",
           createdBy: adminUser.email,
           trips: {
@@ -125,15 +116,11 @@ describe("ParticipantService", () => {
     it("should create a participant without trips and expenses", async () => {
       const createParticipantDto: CreateParticipantDto = {
         name: "Anna",
-        surname: "Kowalska",
         role: ParticipantRole.PARTICIPANT,
-        isAdult: true,
-        sex: ParticipantSex.FEMALE,
       };
       const expectedParticipant = {
         id: 2,
         name: createParticipantDto.name,
-        surname: createParticipantDto.surname,
       };
       mockDatabaseService.participant.create.mockResolvedValue(
         expectedParticipant,
@@ -143,10 +130,7 @@ describe("ParticipantService", () => {
       expect(mockDatabaseService.participant.create).toHaveBeenCalledWith({
         data: {
           name: "Anna",
-          surname: "Kowalska",
           role: ParticipantRole.PARTICIPANT,
-          isAdult: true,
-          sex: ParticipantSex.FEMALE,
           createdBy: regularUser.email,
         },
       });
@@ -298,7 +282,6 @@ describe("ParticipantService", () => {
       mockDatabaseService.participant.update.mockResolvedValue({
         id: 1,
         name: "Deleted",
-        surname: "Participant",
         isArchived: true,
       });
       const result = await service.remove(1, adminUser);
@@ -306,8 +289,6 @@ describe("ParticipantService", () => {
         where: { id: 1 },
         data: expect.objectContaining({
           name: "Deleted",
-          surname: "Participant",
-          phone: null,
           isArchived: true,
         }),
       });

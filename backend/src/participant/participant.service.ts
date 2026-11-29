@@ -1,4 +1,4 @@
-import { ParticipantRole, ParticipantSex, Prisma, Role } from "@prisma/client";
+import { ParticipantRole, Prisma, Role } from "@prisma/client";
 
 import { Injectable, NotFoundException } from "@nestjs/common";
 
@@ -33,11 +33,11 @@ export class ParticipantService {
     }
     return {
       OR: [
-        { email: user.email },
+        { user: { some: { email: user.email } } },
         { createdBy: user.email },
         {
           trips: {
-            some: { participants: { some: { email: user.email } } },
+            some: { participants: { some: { user: { some: { email: user.email } } } } },
           },
         },
       ],
@@ -50,13 +50,16 @@ export class ParticipantService {
     }
     return {
       OR: [
-        { email: user.email },
+        { user: { some: { email: user.email } } },
         { createdBy: user.email },
         {
           trips: {
             some: {
               participants: {
-                some: { email: user.email, role: ParticipantRole.ORGANIZER },
+                some: {
+            user: { some: { email: user.email } },
+            role: ParticipantRole.ORGANIZER,
+          },
               },
             },
           },
@@ -75,12 +78,12 @@ export class ParticipantService {
     return {
       ...(include.trips === true && {
         trips: {
-          where: { participants: { some: { email: user.email } } },
+          where: { participants: { some: { user: { some: { email: user.email } } } } },
         },
       }),
       ...(include.expenses === true && {
         expenses: {
-          where: { trip: { participants: { some: { email: user.email } } } },
+          where: { trip: { participants: { some: { user: { some: { email: user.email } } } } } },
         },
       }),
     };
@@ -239,10 +242,7 @@ export class ParticipantService {
       where: { id },
       data: {
         name: "Deleted",
-        surname: "Participant",
-        phone: null,
         note: null,
-        sex: ParticipantSex.OTHER,
         isArchived: true,
       },
     });

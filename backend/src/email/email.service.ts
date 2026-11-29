@@ -113,7 +113,7 @@ export class EmailService {
     text += `\n`;
     text += `PARTICIPANT EXPENSES:\n`;
     for (const participant of summary.participantExpenses) {
-      text += `- ${participant.name} ${participant.surname}: ${participant.totalSpent.toFixed(2)} PLN (${String(participant.expenseCount)} expenses)\n`;
+      text += `- ${participant.name}: ${participant.totalSpent.toFixed(2)} PLN (${String(participant.expenseCount)} expenses)\n`;
     }
     text += `\n`;
     if (summary.paymentSummary.length > 0) {

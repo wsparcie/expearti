@@ -10,7 +10,6 @@ import {
   
   
   ParticipantRole,
-  ParticipantSex,
   enumUtils
 } from '@/lib/api'
 import type {Participant, CreateParticipantDto, UpdateParticipantDto} from '@/lib/api';
@@ -21,12 +20,7 @@ export default function ParticipantsPage() {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [formData, setFormData] = useState<CreateParticipantDto>({
     name: '',
-    surname: '',
     role: ParticipantRole.PARTICIPANT,
-    email: '',
-    phone: '',
-    isAdult: true,
-    sex: ParticipantSex.OTHER,
     note: '',
   })
 
@@ -66,12 +60,7 @@ export default function ParticipantsPage() {
   const resetForm = () => {
     setFormData({
       name: '',
-      surname: '',
-      role: ParticipantRole.PARTICIPANT,
-      email: '',
-      phone: '',
-      isAdult: true,
-      sex: ParticipantSex.OTHER,
+        role: ParticipantRole.PARTICIPANT,
       note: '',
     })
   }
@@ -95,12 +84,7 @@ export default function ParticipantsPage() {
     setEditingId(participant.id)
     setFormData({
       name: participant.name,
-      surname: participant.surname,
       role: participant.role,
-      email: participant.email || '',
-      phone: participant.phone || '',
-      isAdult: participant.isAdult,
-      sex: participant.sex,
       note: participant.note || '',
     })
     setIsCreating(false)
@@ -147,28 +131,14 @@ export default function ParticipantsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">
-                    Name *
+                    Display name *
                   </label>
                   <Input
                     value={formData.name}
                     onChange={(e) =>
                       { setFormData({ ...formData, name: e.target.value }); }
                     }
-                    placeholder="First name"
-                    required
-                    maxLength={100}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Surname *
-                  </label>
-                  <Input
-                    value={formData.surname}
-                    onChange={(e) =>
-                      { setFormData({ ...formData, surname: e.target.value }); }
-                    }
-                    placeholder="Last name"
+                    placeholder="Nickname"
                     required
                     maxLength={100}
                   />
@@ -195,66 +165,6 @@ export default function ParticipantsPage() {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Sex *
-                  </label>
-                  <select
-                    value={formData.sex}
-                    onChange={(e) =>
-                      { setFormData({
-                        ...formData,
-                        sex: e.target.value as ParticipantSex,
-                      }); }
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                    required
-                  >
-                    <option value={ParticipantSex.MALE}>Male</option>
-                    <option value={ParticipantSex.FEMALE}>Female</option>
-                    <option value={ParticipantSex.OTHER}>Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Email
-                  </label>
-                  <Input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) =>
-                      { setFormData({ ...formData, email: e.target.value }); }
-                    }
-                    placeholder="email@example.com"
-                    maxLength={50}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Phone
-                  </label>
-                  <Input
-                    value={formData.phone}
-                    onChange={(e) =>
-                      { setFormData({ ...formData, phone: e.target.value }); }
-                    }
-                    placeholder="Phone number"
-                    maxLength={25}
-                  />
-                </div>
-                <div>
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      checked={formData.isAdult}
-                      onChange={(e) =>
-                        { setFormData({ ...formData, isAdult: e.target.checked }); }
-                      }
-                      className="rounded border-gray-300"
-                    />
-                    <span className="text-sm font-medium">Is Adult</span>
-                  </label>
-                </div>
               </div>
 
               <div>
@@ -264,7 +174,7 @@ export default function ParticipantsPage() {
                   onChange={(e) =>
                     { setFormData({ ...formData, note: e.target.value }); }
                   }
-                  placeholder="Additional notes..."
+                  placeholder="Additional notes (do not enter personal data)"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   rows={3}
                 />
@@ -315,7 +225,7 @@ export default function ParticipantsPage() {
               <CardTitle className="flex items-center justify-between">
                 <div>
                   <div className="font-semibold">
-                    {participant.name} {participant.surname}
+                    {participant.name}
                   </div>
                   <div className="text-sm text-gray-500">
                     {enumUtils.getParticipantRoleLabel(participant.role)}
@@ -341,18 +251,6 @@ export default function ParticipantsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2 text-sm">
-                {participant.email ? <div>
-                    <span className="font-medium">Email:</span>{' '}
-                    {participant.email}
-                  </div> : null}
-                {participant.phone ? <div>
-                    <span className="font-medium">Phone:</span>{' '}
-                    {participant.phone}
-                  </div> : null}
-                <div>
-                  <span className="font-medium">Adult:</span>{' '}
-                  {participant.isAdult ? 'Yes' : 'No'}
-                </div>
                 {participant.note ? <div>
                     <span className="font-medium">Notes:</span>
                     <p className="text-gray-600 mt-1">{participant.note}</p>

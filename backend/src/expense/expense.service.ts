@@ -38,7 +38,7 @@ export class ExpenseService {
     if (this.isPrivileged(user)) {
       return {};
     }
-    return { trip: { participants: { some: { email: user.email } } } };
+    return { trip: { participants: { some: { user: { some: { email: user.email } } } } } };
   }
 
   private async resolveMoney(
@@ -105,7 +105,7 @@ export class ExpenseService {
       where: { id: expense.tripId },
       select: {
         title: true,
-        participants: { select: { email: true } },
+        participants: { select: { user: { select: { email: true } } } },
       },
     });
     if (trip === null) {
@@ -116,21 +116,16 @@ export class ExpenseService {
         ? null
         : await this.database.participant.findUnique({
             where: { id: expense.participantId },
-            select: { email: true },
+            select: { user: { select: { email: true } } },
           });
-    const payerEmail = payer?.email ?? null;
+    const payerEmails = new Set(payer?.user.map((account) => account.email));
     const amountText = `${expense.amount?.toString() ?? "?"} ${expense.currency}`;
-    const recipients = trip.participants.filter(
-      (participant) =>
-        participant.email !== null && participant.email !== payerEmail,
-    );
+    const recipients = trip.participants
+      .flatMap((participant) => participant.user.map((account) => account.email))
+      .filter((email) => !payerEmails.has(email));
 
     await Promise.all(
-      recipients.map(async (participant) => {
-        const email = participant.email;
-        if (email === null) {
-          return;
-        }
+      recipients.map(async (email) => {
         if (!(await this.notifications.shouldNotify(email, "newExpenses"))) {
           return;
         }
