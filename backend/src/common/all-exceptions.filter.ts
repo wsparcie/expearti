@@ -16,11 +16,6 @@ interface ErrorBody {
   timestamp: string;
 }
 
-/**
- * Consistent error envelope for every route. Client responses never contain a
- * stack trace; unexpected errors are logged server-side with the real client IP
- * but without request bodies or headers (so no secrets leak into logs).
- */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger("Exceptions");

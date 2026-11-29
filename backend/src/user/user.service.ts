@@ -182,7 +182,6 @@ export class UserService {
     });
   }
 
-  /** GDPR-style portability export: only the caller's own data. */
   async exportMyData(email: string) {
     const user = await this.database.user.findUnique({ where: { email } });
     if (user === null) {
@@ -231,10 +230,6 @@ export class UserService {
     };
   }
 
-  /**
-   * Delete the caller's account. The linked participant row is kept (so shared
-   * trips and expenses stay consistent for everyone else) but stripped of PII.
-   */
   async deleteMyAccount(email: string): Promise<void> {
     const user = await this.database.user.findUnique({ where: { email } });
     if (user === null) {
