@@ -2,7 +2,6 @@ import type { NextConfig } from 'next'
 
 const isDevelopment = process.env.NODE_ENV !== 'production'
 
-// In development Next/Turbopack needs eval for HMR; production does not.
 const scriptSource = isDevelopment
   ? "'self' 'unsafe-eval' 'unsafe-inline'"
   : "'self' 'unsafe-inline'"
@@ -28,8 +27,6 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_API_URL:
       process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5001',
   },
-  // Same-origin API: the browser calls /api/... and Next forwards it to the backend,
-  // so the public site needs one hostname and no CORS. BACKEND_URL is read at build.
   async rewrites() {
     const backend = process.env.BACKEND_URL
     return backend

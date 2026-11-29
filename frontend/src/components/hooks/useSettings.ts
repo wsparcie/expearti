@@ -92,7 +92,6 @@ export const useSettings = () => {
     
     break;
     }
-    // No default
     }
   }
 

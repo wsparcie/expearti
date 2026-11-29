@@ -8,10 +8,6 @@ import helmet from "helmet";
 import { AllExceptionsFilter } from "./common/all-exceptions.filter";
 import { AppModule } from "./app.module";
 
-/**
- * Fail fast (before listening) when production is misconfigured. In particular
- * never run with the built-in development JWT secret.
- */
 function validateEnvironment(): void {
   if (process.env.NODE_ENV !== "production") {
     return;
@@ -45,13 +41,10 @@ async function bootstrap() {
   validateEnvironment();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {});
 
-  // Behind Cloudflare/Coolify: trust the proxy so req.ip is the real client,
-  // and so the throttler can key on CF-Connecting-IP / X-Forwarded-For.
   app.set("trust proxy", 1);
 
   app.use(
     helmet({
-      // The API only serves JSON (and Swagger in dev); the frontend owns the CSP.
       contentSecurityPolicy: false,
       crossOriginResourcePolicy: { policy: "cross-origin" },
       hsts: { maxAge: 31_536_000, includeSubDomains: true, preload: true },
@@ -96,7 +89,6 @@ async function bootstrap() {
         .map((value) => value.trim())
         .filter((value) => value !== "");
 
-      // Production only trusts CORS_ORIGIN; dev also allows localhost/dev hosts.
       if (process.env.NODE_ENV === "production") {
         if (envOrigins.includes(origin)) {
           callback(null, true);
@@ -125,8 +117,6 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Swagger is served at /api (and /api-json); it is a development aid and must
-  // never be exposed in production. ENABLE_SWAGGER can only turn it off earlier.
   const enableSwagger =
     process.env.NODE_ENV !== "production" &&
     process.env.ENABLE_SWAGGER !== "false";

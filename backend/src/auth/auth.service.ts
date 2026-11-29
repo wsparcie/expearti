@@ -104,7 +104,6 @@ export class AuthService {
     const user = await this.findActiveUser(email);
     const now = new Date();
     if (user.lockedUntil !== null && user.lockedUntil.getTime() > now.getTime()) {
-      // Same 401 as bad credentials: do not reveal that the account is locked.
       throw new UnauthorizedException();
     }
     let passwordMatches: boolean;
@@ -169,7 +168,6 @@ export class AuthService {
     try {
       await this.sendEmailVerification(email);
     } catch {
-      // Registration succeeds even if the mail queue is temporarily down.
     }
     return {
       message:
@@ -210,7 +208,6 @@ export class AuthService {
     ) {
       throw new BadRequestException("Invalid or expired token");
     }
-    // One use only.
     await this.database.authToken.update({
       where: { id: record.id },
       data: { usedAt: new Date() },
@@ -232,11 +229,6 @@ export class AuthService {
     });
   }
 
-  /**
-   * Resend a verification email for an unverified account. Resolves the same
-   * way whether or not the account exists (no user enumeration), and is a no-op
-   * for already-verified accounts.
-   */
   async resendVerification(email: string): Promise<void> {
     const user = await this.userService.findOne(email).catch(() => null);
     if (user === null || user.emailVerified) {
@@ -257,7 +249,6 @@ export class AuthService {
   }
 
   async requestPasswordReset(email: string): Promise<void> {
-    // Always resolve the same way: never reveal whether the account exists.
     const user = await this.userService.findOne(email).catch(() => null);
     if (user === null) {
       return;
@@ -292,7 +283,6 @@ export class AuthService {
     try {
       user = await this.userService.findOne(email);
     } catch {
-      // Same error for unknown email and wrong password: no user enumeration.
       throw new UnauthorizedException();
     }
     if (user.isArchived) {

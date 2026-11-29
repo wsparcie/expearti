@@ -42,7 +42,6 @@ export class EmailQueueService {
           type: "exponential",
           delay: 1000,
         },
-        // Keep Redis tidy: finished jobs are pruned by age and count.
         removeOnComplete: { age: 86_400, count: 1000 },
         removeOnFail: { age: 604_800, count: 5000 },
       },

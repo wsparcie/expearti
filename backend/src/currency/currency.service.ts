@@ -27,7 +27,6 @@ export class CurrencyService {
     });
   }
 
-  /** When the rates were last refreshed, and whether that is too old. */
   async getRatesStatus() {
     const staleAfterHours = Number.parseInt(
       process.env.RATES_STALE_AFTER_HOURS ?? "48",

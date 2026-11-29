@@ -65,7 +65,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const router = useRouter()
   useEffect(() => {
     const initializeAuth = async () => {
-      // Session is an HttpOnly cookie; probe it via /users/me.
       try {
         const userData = await userApi.getMe()
         setUser(userData)
@@ -127,8 +126,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         note: note || undefined,
       }
       await authApi.register(registerData)
-      // Registration does not sign the user in: they must verify their email
-      // first. The register page shows a confirmation and a link to sign in.
     } catch (error: unknown) {
       console.error('Registration failed:', error)
       const errorMessage =

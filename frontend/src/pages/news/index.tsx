@@ -69,7 +69,6 @@ export default function NewsPage() {
   const queryClient = useQueryClient()
   const today = new Date()
 
-  // Geolocation
   useEffect(() => {
     if (!('geolocation' in navigator)) {
       setGeoError('Geolocation not supported')
@@ -110,7 +109,6 @@ export default function NewsPage() {
     )
   }, [])
 
-  // Wikipedia Featured Feed
   const {
     data: wikiData,
     isLoading: wikiLoading,
@@ -131,7 +129,6 @@ export default function NewsPage() {
     retry: 1,
   })
 
-  // Manual news from backend
   const { data: manualNews = [] } = useQuery<News[]>({
     queryKey: ['news'],
     queryFn: async () => newsApi.getAll(),
