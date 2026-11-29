@@ -1,29 +1,96 @@
-import { Injectable } from '@nestjs/common';
-import { DatabaseService } from '../database/database.service';
-import { CreateCalendarDto } from './dto/create-calendar.dto';
-import { UpdateCalendarDto } from './dto/update-calendar.dto';
+import { Prisma, Role } from "@prisma/client";
+
+import { Injectable, NotFoundException } from "@nestjs/common";
+
+import { OwnershipService } from "../auth/ownership.service";
+import { DatabaseService } from "../database/database.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
+import { CreateCalendarDto } from "./dto/create-calendar.dto";
+import { UpdateCalendarDto } from "./dto/update-calendar.dto";
 
 @Injectable()
 export class CalendarService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private ownership: OwnershipService,
+  ) {}
 
-  async create(createDto: CreateCalendarDto) {
-    return this.database.calendarEvent.create({ data: createDto as any });
+  private isPrivileged(user: UserMetadata): boolean {
+    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
   }
 
-  async findAll() {
-    return this.database.calendarEvent.findMany();
+  private accessibleWhere(user: UserMetadata): Prisma.CalendarEventWhereInput {
+    if (this.isPrivileged(user)) {
+      return {};
+    }
+    return {
+      OR: [
+        { createdBy: user.email },
+        { trip: { participants: { some: { user: { some: { email: user.email } } } } } },
+      ],
+    };
   }
 
-  async findOne(id: number) {
-    return this.database.calendarEvent.findUnique({ where: { id } });
+  async create(createDto: CreateCalendarDto, user: UserMetadata) {
+    if (createDto.tripId !== undefined) {
+      await this.ownership.assertTripMember(user, createDto.tripId);
+    }
+    return this.database.calendarEvent.create({
+      data: {
+        title: createDto.title,
+        description: createDto.description,
+        startDate: new Date(createDto.startDate),
+        endDate: new Date(createDto.endDate),
+        tripId: createDto.tripId,
+        createdBy: user.email,
+      },
+    });
   }
 
-  async update(id: number, updateDto: UpdateCalendarDto) {
-    return this.database.calendarEvent.update({ where: { id }, data: updateDto as any });
+  async findAll(user: UserMetadata) {
+    return this.database.calendarEvent.findMany({
+      where: this.accessibleWhere(user),
+      orderBy: { startDate: "asc" },
+    });
   }
 
-  async remove(id: number) {
+  async findOne(id: number, user: UserMetadata) {
+    const event = await this.database.calendarEvent.findFirst({
+      where: { id, ...this.accessibleWhere(user) },
+    });
+    if (event === null) {
+      throw new NotFoundException(
+        `Calendar event with ID ${id.toString()} not found`,
+      );
+    }
+    return event;
+  }
+
+  async update(id: number, updateDto: UpdateCalendarDto, user: UserMetadata) {
+    await this.findOne(id, user);
+    if (updateDto.tripId !== undefined) {
+      await this.ownership.assertTripMember(user, updateDto.tripId);
+    }
+    return this.database.calendarEvent.update({
+      where: { id },
+      data: {
+        title: updateDto.title,
+        description: updateDto.description,
+        startDate:
+          updateDto.startDate === undefined
+            ? undefined
+            : new Date(updateDto.startDate),
+        endDate:
+          updateDto.endDate === undefined
+            ? undefined
+            : new Date(updateDto.endDate),
+        tripId: updateDto.tripId,
+      },
+    });
+  }
+
+  async remove(id: number, user: UserMetadata) {
+    await this.findOne(id, user);
     return this.database.calendarEvent.delete({ where: { id } });
   }
 }

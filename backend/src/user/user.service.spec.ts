@@ -21,6 +21,19 @@ const mockDatabaseService = {
     update: jest.fn(),
     delete: jest.fn(),
   },
+  participant: {
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
+  trip: {
+    findMany: jest.fn(),
+  },
+  expense: {
+    findMany: jest.fn(),
+  },
+  payment: {
+    findMany: jest.fn(),
+  },
 };
 
 describe("UserService", () => {
@@ -325,6 +338,7 @@ describe("UserService", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         isArchived: false,
+        participantId: null,
       };
       mockDatabaseService.user.findUnique.mockResolvedValue(existingUser);
       mockDatabaseService.user.delete.mockResolvedValue(existingUser);
@@ -339,6 +353,100 @@ describe("UserService", () => {
       await expect(service.remove("nieistnieje@imejl.pl")).rejects.toThrow(
         new NotFoundException("User nieistnieje@imejl.pl not found"),
       );
+    });
+  });
+
+  describe("exportMyData", () => {
+    it("should return only the caller's own data", async () => {
+      const user = {
+        id: 1,
+        email: "uzytkownik@imejl.pl",
+        username: "u",
+        password: "x",
+        role: Role.USER,
+        note: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isArchived: false,
+        participantId: 7,
+      };
+      const participant = { id: 7, name: "U" };
+      mockDatabaseService.user.findUnique.mockResolvedValue(user);
+      mockDatabaseService.participant.findUnique.mockResolvedValue(participant);
+      mockDatabaseService.trip.findMany.mockResolvedValue([{ id: 1 }]);
+      mockDatabaseService.expense.findMany.mockResolvedValue([{ id: 2 }]);
+      mockDatabaseService.payment.findMany.mockResolvedValue([{ id: 3 }]);
+
+      const result = await service.exportMyData("uzytkownik@imejl.pl");
+
+      expect(result.account.email).toBe("uzytkownik@imejl.pl");
+      expect(result.participant).toEqual(participant);
+      expect(result.trips).toEqual([{ id: 1 }]);
+      expect(result.expenses).toEqual([{ id: 2 }]);
+      expect(result.payments).toEqual([{ id: 3 }]);
+      expect(mockDatabaseService.expense.findMany).toHaveBeenCalledWith({
+        where: { participantId: 7 },
+      });
+    });
+
+    it("should throw when the user does not exist", async () => {
+      mockDatabaseService.user.findUnique.mockResolvedValue(null);
+      await expect(service.exportMyData("ghost@imejl.pl")).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe("deleteMyAccount", () => {
+    it("should delete the user and anonymise the linked participant", async () => {
+      const user = {
+        id: 1,
+        email: "uzytkownik@imejl.pl",
+        username: "u",
+        password: "x",
+        role: Role.USER,
+        note: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isArchived: false,
+        participantId: 7,
+      };
+      mockDatabaseService.user.findUnique.mockResolvedValue(user);
+      mockDatabaseService.user.delete.mockResolvedValue(user);
+      mockDatabaseService.participant.update.mockResolvedValue({ id: 7 });
+
+      await service.deleteMyAccount("uzytkownik@imejl.pl");
+
+      expect(mockDatabaseService.user.delete).toHaveBeenCalledWith({
+        where: { email: "uzytkownik@imejl.pl" },
+      });
+      expect(mockDatabaseService.participant.update).toHaveBeenCalledWith({
+        where: { id: 7 },
+        data: expect.objectContaining({
+          isArchived: true,
+        }),
+      });
+    });
+
+    it("should not touch a participant when the user has none", async () => {
+      const user = {
+        id: 1,
+        email: "uzytkownik@imejl.pl",
+        username: "u",
+        password: "x",
+        role: Role.USER,
+        note: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isArchived: false,
+        participantId: null,
+      };
+      mockDatabaseService.user.findUnique.mockResolvedValue(user);
+      mockDatabaseService.user.delete.mockResolvedValue(user);
+
+      await service.deleteMyAccount("uzytkownik@imejl.pl");
+
+      expect(mockDatabaseService.participant.update).not.toHaveBeenCalled();
     });
   });
 });

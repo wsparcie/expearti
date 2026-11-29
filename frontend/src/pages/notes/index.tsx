@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { noteApi, type Note, type CreateNoteDto } from '@/lib/api'
+import { noteApi   } from '@/lib/api'
+import type {Note, CreateNoteDto} from '@/lib/api';
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -19,28 +20,28 @@ export default function NotesPage() {
 
   const { data: notes, isLoading } = useQuery({
     queryKey: ['notes'],
-    queryFn: () => noteApi.getAll(),
+    queryFn: async () => noteApi.getAll(),
     select: (response) => {
-      if (Array.isArray(response)) return response
-      if (response?.data && Array.isArray(response.data)) return response.data
+      if (Array.isArray(response)) {return response}
+      if (response?.data && Array.isArray(response.data)) {return response.data}
       return []
     },
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateNoteDto) => noteApi.create(data),
+    mutationFn: async (data: CreateNoteDto) => noteApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
       setIsCreating(false)
       resetForm()
     },
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: CreateNoteDto }) =>
+    mutationFn: async ({ id, data }: { id: number; data: CreateNoteDto }) =>
       noteApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
       setEditingId(null)
       resetForm()
     },
@@ -49,7 +50,7 @@ export default function NotesPage() {
   const deleteMutation = useMutation({
     mutationFn: noteApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
     },
   })
 
@@ -95,7 +96,7 @@ export default function NotesPage() {
           <p className="text-muted-foreground">View and manage your notes</p>
         </div>
         <Button
-          onClick={() => setIsCreating(true)}
+          onClick={() => { setIsCreating(true); }}
           disabled={isCreating || editingId !== null}
         >
           <Plus size={16} className="mr-2" />
@@ -103,8 +104,7 @@ export default function NotesPage() {
         </Button>
       </div>
 
-      {(isCreating || editingId !== null) && (
-        <Card>
+      {(isCreating || editingId !== null) ? <Card>
           <CardHeader>
             <CardTitle>{editingId ? 'Edit Note' : 'Create New Note'}</CardTitle>
           </CardHeader>
@@ -121,7 +121,7 @@ export default function NotesPage() {
                   id="title"
                   value={formData.title}
                   onChange={(e) =>
-                    setFormData({ ...formData, title: e.target.value })
+                    { setFormData({ ...formData, title: e.target.value }); }
                   }
                   required
                 />
@@ -137,7 +137,7 @@ export default function NotesPage() {
                   id="content"
                   value={formData.content}
                   onChange={(e) =>
-                    setFormData({ ...formData, content: e.target.value })
+                    { setFormData({ ...formData, content: e.target.value }); }
                   }
                   rows={6}
                   required
@@ -159,8 +159,7 @@ export default function NotesPage() {
               </div>
             </form>
           </CardContent>
-        </Card>
-      )}
+        </Card> : null}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {notesData.map((note: Note) => (
@@ -172,7 +171,7 @@ export default function NotesPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => startEdit(note)}
+                    onClick={() => { startEdit(note); }}
                     disabled={editingId !== null || isCreating}
                   >
                     <Edit size={14} />
@@ -180,7 +179,7 @@ export default function NotesPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => deleteMutation.mutate(note.id)}
+                    onClick={() => { deleteMutation.mutate(note.id); }}
                     disabled={deleteMutation.isPending}
                   >
                     <Trash2 size={14} />

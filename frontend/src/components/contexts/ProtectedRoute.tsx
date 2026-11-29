@@ -15,7 +15,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const router = useRouter()
   useEffect(() => {
     if (!loading && requireAuth && !isAuthenticated) {
-      router.push('/auth/login')
+      void router.push('/auth/login')
     }
   }, [isAuthenticated, loading, router, requireAuth])
   if (loading) {

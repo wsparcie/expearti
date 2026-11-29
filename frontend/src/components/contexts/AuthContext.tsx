@@ -1,20 +1,20 @@
+import type {
+  ReactNode} from 'react';
 import {
   createContext,
   useContext,
   useState,
-  useEffect,
-  ReactNode,
+  useEffect
 } from 'react'
 import { useRouter } from 'next/router'
 import {
   authApi,
-  userApi,
-  tokenManager,
-  type LoginDto,
-  type RegisterDto,
-  type AuthResponseDto,
-  type UpdateUserDto,
+  userApi
+  
+  
+  
 } from '@/lib/api'
+import type {LoginDto, RegisterDto, UpdateUserDto} from '@/lib/api';
 
 export interface User {
   email: string
@@ -65,43 +65,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const router = useRouter()
   useEffect(() => {
     const initializeAuth = async () => {
-      const token = tokenManager.getToken()
-      if (token) {
-        try {
-          // Token format: token_{email}_{timestamp} — extract email by stripping prefix and trailing _<digits>
-          const withoutPrefix = token.startsWith('token_')
-            ? token.slice(6)
-            : token
-          const match = withoutPrefix.match(/^(.+)_\d+$/)
-          const email = match ? match[1] : withoutPrefix
-          if (email) {
-            const userData = await userApi.getByEmail(email)
-            setUser(userData)
-          } else {
-            tokenManager.removeToken()
-          }
-        } catch (error) {
-          console.error('Token validation failed:', error)
-          tokenManager.removeToken()
-          setUser(null)
-        } finally {
-          setLoading(false)
-        }
-      } else {
+      try {
+        const userData = await userApi.getMe()
+        setUser(userData)
+      } catch {
+        setUser(null)
+      } finally {
         setLoading(false)
       }
     }
-    initializeAuth()
+    void initializeAuth()
   }, [])
 
   const login = async (email: string, password: string): Promise<void> => {
     try {
       setLoading(true)
       const loginData: LoginDto = { email, password }
-      const response: AuthResponseDto = await authApi.login(loginData)
-      tokenManager.setToken(response.token)
+      await authApi.login(loginData)
       try {
-        const userData = await userApi.getByEmail(email)
+        const userData = await userApi.getMe()
         setUser(userData)
       } catch {
         setUser({
@@ -118,7 +100,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         typeof router.query.redirect === 'string'
           ? router.query.redirect
           : '/dashboard'
-      router.replace(redirectPath)
+      void router.replace(redirectPath)
     } catch (error: unknown) {
       console.error('Login failed:', error)
       const errorMessage =
@@ -143,23 +125,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         username: username || undefined,
         note: note || undefined,
       }
-      const response: AuthResponseDto = await authApi.register(registerData)
-      tokenManager.setToken(response.token)
-      try {
-        const userData = await userApi.getByEmail(email)
-        setUser(userData)
-      } catch {
-        setUser({
-          email,
-          username: username || null,
-          role: 'USER',
-          note: note || null,
-          updatedAt: new Date(),
-          createdAt: new Date(),
-          isArchived: false,
-        })
-      }
-      router.replace('/dashboard')
+      await authApi.register(registerData)
     } catch (error: unknown) {
       console.error('Registration failed:', error)
       const errorMessage =
@@ -171,16 +137,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }
 
   const logout = (): void => {
-    tokenManager.removeToken()
+    void authApi.logout().catch(() => {})
     setUser(null)
-    router.push('/auth/login')
+    void router.push('/auth/login')
   }
 
   const updateUser = async (data: {
     username?: string
     note?: string
   }): Promise<void> => {
-    if (!user) throw new Error('No user logged in')
+    if (!user) {throw new Error('No user logged in')}
     try {
       const updateData: UpdateUserDto = {
         username: data.username,
@@ -197,10 +163,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }
 
   const changePassword = async (
-    currentPassword: string,
+    _currentPassword: string,
     newPassword: string,
   ): Promise<void> => {
-    if (!user) throw new Error('No user logged in')
+    if (!user) {throw new Error('No user logged in')}
     try {
       const updateData: UpdateUserDto = {
         password: newPassword,
@@ -213,7 +179,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       throw new Error(errorMessage)
     }
   }
-  const isAuthenticated = !!user && !!tokenManager.getToken()
+  const isAuthenticated = Boolean(user)
   return (
     <AuthContext.Provider
       value={{

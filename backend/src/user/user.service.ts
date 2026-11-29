@@ -9,6 +9,7 @@ import {
 
 import { DatabaseService } from "../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
+import { UpdateNotificationSettingsDto } from "./dto/update-notification-settings.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { UserMetadata, userToMetadata } from "./dto/user-metadata.dto";
 
@@ -36,7 +37,7 @@ export class UserService {
     return users.map((user) => userToMetadata(user));
   }
 
-  async findOne(email: string): Promise<User | null> {
+  async findOne(email: string): Promise<User> {
     const user = await this.database.user.findUnique({
       where: { email },
     });
@@ -54,6 +55,63 @@ export class UserService {
       throw new NotFoundException(`User ${email} not found`);
     }
     return userToMetadata(user);
+  }
+
+  async getNotificationSettings(email: string) {
+    const user = await this.database.user.findUnique({ where: { email } });
+    if (user === null) {
+      throw new NotFoundException(`User ${email} not found`);
+    }
+    return {
+      notifyNewExpenses: user.notifyNewExpenses,
+      notifySettlement: user.notifySettlement,
+      notifyInvitations: user.notifyInvitations,
+    };
+  }
+
+  async updateNotificationSettings(
+    email: string,
+    dto: UpdateNotificationSettingsDto,
+  ) {
+    await this.getNotificationSettings(email);
+    const user = await this.database.user.update({
+      where: { email },
+      data: {
+        notifyNewExpenses: dto.notifyNewExpenses,
+        notifySettlement: dto.notifySettlement,
+        notifyInvitations: dto.notifyInvitations,
+      },
+    });
+    return {
+      notifyNewExpenses: user.notifyNewExpenses,
+      notifySettlement: user.notifySettlement,
+      notifyInvitations: user.notifyInvitations,
+    };
+  }
+
+  async recordSuccessfulLogin(email: string): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: {
+        lastLogin: new Date(),
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+    });
+  }
+
+  async setFailedLoginAttempts(email: string, attempts: number): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: { failedLoginAttempts: attempts },
+    });
+  }
+
+  async lockAccount(email: string, until: Date): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: { failedLoginAttempts: 0, lockedUntil: until },
+    });
   }
 
   async update(
@@ -85,8 +143,7 @@ export class UserService {
     return userToMetadata(user);
   }
 
-  async archive(email: string): Promise<UserMetadata> {
-    const existingUser = await this.database.user.findUnique({
+  async archive(email: string): Promise<UserMetadata> {    const existingUser = await this.database.user.findUnique({
       where: { email },
     });
     if (existingUser == null) {
@@ -123,5 +180,74 @@ export class UserService {
     await this.database.user.delete({
       where: { email },
     });
+  }
+
+  async exportMyData(email: string) {
+    const user = await this.database.user.findUnique({ where: { email } });
+    if (user === null) {
+      throw new NotFoundException(`User ${email} not found`);
+    }
+    const participant =
+      user.participantId === null
+        ? null
+        : await this.database.participant.findUnique({
+            where: { id: user.participantId },
+          });
+
+    const trips =
+      participant === null
+        ? []
+        : await this.database.trip.findMany({
+            where: { participants: { some: { id: participant.id } } },
+            select: {
+              id: true,
+              title: true,
+              destination: true,
+              category: true,
+              budget: true,
+              startDate: true,
+              endDate: true,
+            },
+          });
+    const expenses =
+      participant === null
+        ? []
+        : await this.database.expense.findMany({
+            where: { participantId: participant.id },
+          });
+    const payments =
+      participant === null
+        ? []
+        : await this.database.payment.findMany({
+            where: { participantId: participant.id },
+          });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      account: userToMetadata(user),
+      participant,
+      trips,
+      expenses,
+      payments,
+    };
+  }
+
+  async deleteMyAccount(email: string): Promise<void> {
+    const user = await this.database.user.findUnique({ where: { email } });
+    if (user === null) {
+      throw new NotFoundException(`User ${email} not found`);
+    }
+    const { participantId } = user;
+    await this.database.user.delete({ where: { email } });
+    if (participantId !== null) {
+      await this.database.participant.update({
+        where: { id: participantId },
+        data: {
+          name: "Deleted",
+          note: null,
+          isArchived: true,
+        },
+      });
+    }
   }
 }

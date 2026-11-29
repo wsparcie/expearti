@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   recommendationApi,
-  tripApi,
-  type Recommendation,
-  type CreateRecommendationDto,
-  type Trip,
+  tripApi
+  
+  
+  
 } from '@/lib/api'
+import type {Recommendation, CreateRecommendationDto, Trip} from '@/lib/api';
 import { useAuth } from '@/components/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
   Lightbulb,
@@ -88,7 +89,8 @@ const SUGGESTIONS: Record<string, CreateRecommendationDto[]> = {
 }
 
 export default function PlanWithAIPage() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
   const queryClient = useQueryClient()
   const [activeType, setActiveType] = useState('place')
   const [form, setForm] = useState<CreateRecommendationDto>({
@@ -100,40 +102,40 @@ export default function PlanWithAIPage() {
 
   const { data: trips = [] } = useQuery<Trip[]>({
     queryKey: ['trips'],
-    queryFn: () => tripApi.getAll(),
+    queryFn: async () => tripApi.getAll(),
     enabled: isAuthenticated,
   })
 
   const { data: recommendations = [], isLoading } = useQuery<Recommendation[]>({
     queryKey: ['recommendations'],
-    queryFn: () => recommendationApi.getAll(),
+    queryFn: async () => recommendationApi.getAll(),
     enabled: isAuthenticated,
     select: (response) => {
-      if (Array.isArray(response)) return response
+      if (Array.isArray(response)) {return response}
       if ((response as { data: Recommendation[] }).data)
-        return (response as { data: Recommendation[] }).data
+        {return (response as { data: Recommendation[] }).data}
       return []
     },
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateRecommendationDto) =>
+    mutationFn: async (data: CreateRecommendationDto) =>
       recommendationApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
       setForm({ type: activeType, name: '', description: '' })
       setShowForm(false)
     },
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => recommendationApi.delete(id),
-    onSuccess: () =>
+    mutationFn: async (id: number) => recommendationApi.delete(id),
+    onSuccess: async () =>
       queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
   })
 
   const activeRecs = recommendations.filter((r) => r.type === activeType)
-  const activeTripDest = trips.find((t) => !t.isArchived)?.destination
+  const activeTripDestination = trips.find((t) => !t.isArchived)?.destination
 
   const handleAddSuggestion = (s: CreateRecommendationDto) => {
     createMutation.mutate(s)
@@ -146,21 +148,19 @@ export default function PlanWithAIPage() {
           <Lightbulb className="h-7 w-7 text-indigo-600" />
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Plan with AI</h1>
-            {activeTripDest && (
-              <p className="text-sm text-gray-500">
-                Planning for: {activeTripDest}
-              </p>
-            )}
+            {activeTripDestination ? <p className="text-sm text-gray-500">
+                Planning for: {activeTripDestination}
+              </p> : null}
           </div>
         </div>
-        <Button
+        {isAdmin ? <Button
           onClick={() => {
             setShowForm(true)
             setForm({ type: activeType, name: '', description: '' })
           }}
         >
           <Plus className="h-4 w-4 mr-2" /> Add Recommendation
-        </Button>
+        </Button> : null}
       </div>
 
       {/* Type tabs */}
@@ -185,25 +185,24 @@ export default function PlanWithAIPage() {
       </div>
 
       {/* Add form */}
-      {showForm && (
-        <Card className="border-indigo-200 bg-indigo-50">
+      {isAdmin && showForm ? <Card className="border-indigo-200 bg-indigo-50">
           <CardContent className="pt-4 space-y-3">
             <Input
               placeholder="Name"
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => { setForm({ ...form, name: e.target.value }); }}
             />
             <Input
               placeholder="Description (optional)"
               value={form.description ?? ''}
               onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
+                { setForm({ ...form, description: e.target.value }); }
               }
             />
             <div className="flex space-x-2">
               <Button
                 onClick={() =>
-                  createMutation.mutate({ ...form, type: activeType })
+                  { createMutation.mutate({ ...form, type: activeType }); }
                 }
                 disabled={!form.name.trim() || createMutation.isPending}
                 size="sm"
@@ -213,14 +212,13 @@ export default function PlanWithAIPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setShowForm(false)}
+                onClick={() => { setShowForm(false); }}
               >
                 Cancel
               </Button>
             </div>
           </CardContent>
-        </Card>
-      )}
+        </Card> : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Your recommendations */}
@@ -251,18 +249,16 @@ export default function PlanWithAIPage() {
                 <CardContent className="flex items-start justify-between py-4">
                   <div>
                     <p className="font-medium text-gray-900">{r.name}</p>
-                    {r.description && (
-                      <p className="text-sm text-gray-500 mt-0.5">
+                    {r.description ? <p className="text-sm text-gray-500 mt-0.5">
                         {r.description}
-                      </p>
-                    )}
+                      </p> : null}
                   </div>
-                  <button
-                    onClick={() => deleteMutation.mutate(r.id)}
+                  {isAdmin ? <button
+                    onClick={() => { deleteMutation.mutate(r.id); }}
                     className="text-gray-400 hover:text-red-500 transition-colors ml-4 shrink-0"
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </button> : null}
                 </CardContent>
               </Card>
             ))
@@ -275,9 +271,9 @@ export default function PlanWithAIPage() {
             <Wand2 className="h-4 w-4" />
             <span>Suggestions</span>
           </h2>
-          {(SUGGESTIONS[activeType] ?? []).map((s, i) => (
+          {(SUGGESTIONS[activeType] ?? []).map((s, index) => (
             <Card
-              key={i}
+              key={index}
               className="border-dashed hover:border-indigo-300 transition-colors"
             >
               <CardContent className="py-3">
@@ -286,20 +282,18 @@ export default function PlanWithAIPage() {
                     <p className="font-medium text-gray-800 text-sm">
                       {s.name}
                     </p>
-                    {s.description && (
-                      <p className="text-xs text-gray-500 mt-0.5">
+                    {s.description ? <p className="text-xs text-gray-500 mt-0.5">
                         {s.description}
-                      </p>
-                    )}
+                      </p> : null}
                   </div>
-                  <button
-                    onClick={() => handleAddSuggestion(s)}
+                  {isAdmin ? <button
+                    onClick={() => { handleAddSuggestion(s); }}
                     disabled={createMutation.isPending}
                     className="ml-3 shrink-0 text-indigo-600 hover:text-indigo-800 transition-colors"
                     title="Add to list"
                   >
                     <Plus className="h-4 w-4" />
-                  </button>
+                  </button> : null}
                 </div>
               </CardContent>
             </Card>

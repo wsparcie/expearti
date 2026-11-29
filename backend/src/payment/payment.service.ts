@@ -1,7 +1,13 @@
-import { Payment } from "@prisma/client";
+import { Payment, Role } from "@prisma/client";
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 
+import { OwnershipService } from "../auth/ownership.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
@@ -13,11 +19,24 @@ export class PaymentService {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly currencyService: CurrencyService,
+    private readonly ownership: OwnershipService,
   ) {}
+
+  private isPrivileged(user: UserMetadata): boolean {
+    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
+  }
 
   async create(
     createPaymentDto: CreatePaymentDto,
+    user: UserMetadata,
   ): Promise<PaymentResponseDto> {
+    if (createPaymentDto.tripId === undefined) {
+      if (!this.isPrivileged(user)) {
+        throw new ForbiddenException("Payment must belong to a trip");
+      }
+    } else {
+      await this.ownership.assertTripMember(user, createPaymentDto.tripId);
+    }
     const exchangeRate = await this.currencyService.getExchangeRate(
       createPaymentDto.originalCurrency,
       "PLN",
@@ -47,42 +66,85 @@ export class PaymentService {
     return this.transformPayment(payment);
   }
 
-  async findAll(): Promise<PaymentResponseDto[]> {
+  async findAll(
+    user: UserMetadata,
+    options?: {
+      skip?: number;
+      take?: number;
+      orderBy?: Record<string, string>;
+    },
+  ): Promise<PaymentResponseDto[]> {
+    const where = this.isPrivileged(user)
+      ? { isArchived: false }
+      : {
+          isArchived: false,
+          trip: { participants: { some: { user: { some: { email: user.email } } } } },
+        };
     const payments = await this.databaseService.payment.findMany({
-      where: { isArchived: false },
-      orderBy: { createdAt: "desc" },
+      where,
+      orderBy: options?.orderBy ?? { createdAt: "desc" },
+      skip: options?.skip,
+      take: options?.take,
     });
     return payments.map((payment) => this.transformPayment(payment));
   }
 
-  async findOne(id: number): Promise<PaymentResponseDto> {
+  async findOne(id: number, user: UserMetadata): Promise<PaymentResponseDto> {
     const payment = await this.databaseService.payment.findUnique({
       where: { id },
     });
     if (payment === null) {
       throw new NotFoundException(`Payment with id ${id.toString()} not found`);
     }
-    return this.transformPayment(payment);
-  }
-  async update(
-    id: number,
-    updatePaymentDto: UpdatePaymentDto,
-  ): Promise<PaymentResponseDto> {
-    await this.findOne(id);
-    const payment = await this.databaseService.payment.update({
-      where: { id },
-      data: updatePaymentDto,
-    });
+    await this.assertPaymentAccess(user, payment);
     return this.transformPayment(payment);
   }
 
-  async remove(id: number): Promise<PaymentResponseDto> {
-    await this.findOne(id);
-    const payment = await this.databaseService.payment.update({
+  async update(
+    id: number,
+    user: UserMetadata,
+    updatePaymentDto: UpdatePaymentDto,
+  ): Promise<PaymentResponseDto> {
+    const payment = await this.databaseService.payment.findUnique({
+      where: { id },
+    });
+    if (payment === null) {
+      throw new NotFoundException(`Payment with id ${id.toString()} not found`);
+    }
+    await this.assertPaymentAccess(user, payment);
+    const updated = await this.databaseService.payment.update({
+      where: { id },
+      data: updatePaymentDto,
+    });
+    return this.transformPayment(updated);
+  }
+
+  async remove(id: number, user: UserMetadata): Promise<PaymentResponseDto> {
+    const payment = await this.databaseService.payment.findUnique({
+      where: { id },
+    });
+    if (payment === null) {
+      throw new NotFoundException(`Payment with id ${id.toString()} not found`);
+    }
+    await this.assertPaymentAccess(user, payment);
+    const archived = await this.databaseService.payment.update({
       where: { id },
       data: { isArchived: true },
     });
-    return this.transformPayment(payment);
+    return this.transformPayment(archived);
+  }
+
+  private async assertPaymentAccess(
+    user: UserMetadata,
+    payment: Payment,
+  ): Promise<void> {
+    if (this.isPrivileged(user)) {
+      return;
+    }
+    if (payment.tripId === null) {
+      throw new ForbiddenException("You do not have access to this payment");
+    }
+    await this.ownership.assertTripMember(user, payment.tripId);
   }
 
   private transformPayment(payment: Payment): PaymentResponseDto {

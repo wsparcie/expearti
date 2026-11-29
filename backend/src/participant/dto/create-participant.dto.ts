@@ -1,8 +1,5 @@
-import { ParticipantRole, ParticipantSex } from "@prisma/client";
+import { ParticipantRole } from "@prisma/client";
 import {
-  IsBoolean,
-  IsDateString,
-  IsEmail,
   IsEnum,
   IsNotEmpty,
   IsOptional,
@@ -23,57 +20,8 @@ export class CreateParticipantDto {
   name: string;
 
   @ApiProperty()
-  @IsString()
-  @MaxLength(100)
-  @IsNotEmpty()
-  surname: string;
-
-  @ApiProperty()
   @IsEnum(ParticipantRole)
   role: ParticipantRole;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsEmail()
-  @IsString()
-  @MaxLength(50)
-  email?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(25)
-  phone?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  address?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  iban?: string;
-
-  @ApiProperty()
-  @IsBoolean()
-  @IsNotEmpty()
-  isAdult: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsDateString()
-  dateOfBirth?: string = new Date().toISOString();
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  placeOfBirth?: string;
-
-  @ApiProperty()
-  @IsEnum(ParticipantSex)
-  sex: ParticipantSex;
 
   @Validate(NiceText)
   @ApiPropertyOptional()

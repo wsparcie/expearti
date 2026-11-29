@@ -9,8 +9,6 @@ export interface TripSummaryData {
   participantExpenses: {
     participantId: number;
     name: string;
-    surname: string;
-    email: string;
     totalSpent: number;
     expenseCount: number;
   }[];

@@ -13,6 +13,7 @@ import { UserService } from "./user.service";
 const mockUserService = {
   findAll: jest.fn(),
   findOne: jest.fn(),
+  findOneMetadata: jest.fn(),
   update: jest.fn(),
   archive: jest.fn(),
   dearchive: jest.fn(),
@@ -73,11 +74,47 @@ describe("UserController", () => {
   });
 
   describe("findOne", () => {
-    it("should call service findOne method", async () => {
+    const self = { user: { email: "test@example.com", role: Role.USER } } as never;
+    it("returns the user's own metadata", async () => {
       const mockResult = { email: "test@example.com", username: "test" };
-      mockUserService.findOne.mockResolvedValue(mockResult);
-      const result = await controller.findOne("test@example.com");
-      expect(mockUserService.findOne).toHaveBeenCalledWith("test@example.com");
+      mockUserService.findOneMetadata.mockResolvedValue(mockResult);
+      const result = await controller.findOne("test@example.com", self);
+      expect(result).toBe(mockResult);
+    });
+    it("hides other users from non-admins with a 404", async () => {
+      await expect(
+        controller.findOne("other@example.com", self),
+      ).rejects.toThrow("User not found");
+      expect(mockUserService.findOneMetadata).not.toHaveBeenCalled();
+    });
+    it("returns the same 404 for unknown users when admin", async () => {
+      mockUserService.findOneMetadata.mockRejectedValue(new Error("x"));
+      const admin = { user: { email: "a@example.com", role: Role.ADMIN } } as never;
+      await expect(controller.findOne("nope@example.com", admin)).rejects.toThrow(
+        "User not found",
+      );
+    });
+  });
+
+  describe("findMe", () => {
+    it("should call service findOneMetadata with the current user email", async () => {
+      const request = {
+        user: {
+          email: "me@example.com",
+          username: null,
+          role: Role.USER,
+          note: null,
+          updatedAt: new Date(),
+          createdAt: new Date(),
+          isArchived: false,
+        },
+      };
+      const mockResult = { email: "me@example.com", username: "me" };
+      mockUserService.findOneMetadata.mockResolvedValue(mockResult);
+      const result = await controller.findMe(request);
+      expect(mockUserService.findOneMetadata).toHaveBeenCalledWith(
+        "me@example.com",
+      );
       expect(result).toBe(mockResult);
     });
   });

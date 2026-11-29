@@ -1,39 +1,31 @@
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { ScheduleModule } from "@nestjs/schedule";
+import { ThrottlerModule } from "@nestjs/throttler";
 
-import { ActivityController } from "./activity/activity.controller";
 import { ActivityModule } from "./activity/activity.module";
-import { ActivityService } from "./activity/activity.service";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
-import { AuthController } from "./auth/auth.controller";
 import { AuthModule } from "./auth/auth.module";
-import { AuthService } from "./auth/auth.service";
+import { CalendarModule } from "./calendar/calendar.module";
+import { RealIpThrottlerGuard } from "./common/throttler.guard";
+import { HealthService } from "./common/health.service";
 import { CurrencyModule } from "./currency/currency.module";
-import { DatabaseController } from "./database/database.controller";
 import { DatabaseModule } from "./database/database.module";
-import { DatabaseService } from "./database/database.service";
 import { EmailModule } from "./email/email.module";
-import { ExpenseController } from "./expense/expense.controller";
 import { ExpenseModule } from "./expense/expense.module";
-import { ExpenseService } from "./expense/expense.service";
-import { ParticipantController } from "./participant/participant.controller";
+import { InvitationModule } from "./invitation/invitation.module";
+import { MapModule } from "./map/map.module";
+import { NewsModule } from "./news/news.module";
+import { NoteModule } from "./note/note.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { ParticipantModule } from "./participant/participant.module";
-import { ParticipantService } from "./participant/participant.service";
 import { PaymentModule } from "./payment/payment.module";
+import { RecommendationModule } from "./recommendation/recommendation.module";
 import { SummaryModule } from "./summary/summary.module";
-import { TripController } from "./trip/trip.controller";
 import { TripModule } from "./trip/trip.module";
-import { TripService } from "./trip/trip.service";
-import { UserController } from "./user/user.controller";
 import { UserModule } from "./user/user.module";
-import { UserService } from "./user/user.service";
-import { NoteModule } from './note/note.module';
-import { NewsModule } from './news/news.module';
-import { MapModule } from './map/map.module';
-import { CalendarModule } from './calendar/calendar.module';
-import { RecommendationModule } from './recommendation/recommendation.module';
 
 @Module({
   imports: [
@@ -47,6 +39,13 @@ import { RecommendationModule } from './recommendation/recommendation.module';
     BullModule.registerQueue({
       name: "email-notifications",
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: "default",
+        ttl: 60_000,
+        limit: 100,
+      },
+    ]),
     DatabaseModule,
     CurrencyModule,
     ParticipantModule,
@@ -63,26 +62,17 @@ import { RecommendationModule } from './recommendation/recommendation.module';
     MapModule,
     CalendarModule,
     RecommendationModule,
+    InvitationModule,
+    NotificationsModule,
   ],
-  controllers: [
-    AppController,
-    DatabaseController,
-    ExpenseController,
-    TripController,
-    ParticipantController,
-    ActivityController,
-    AuthController,
-    UserController,
-  ],
+  controllers: [AppController],
   providers: [
     AppService,
-    DatabaseService,
-    ExpenseService,
-    ParticipantService,
-    TripService,
-    ActivityService,
-    AuthService,
-    UserService,
+    HealthService,
+    {
+      provide: APP_GUARD,
+      useClass: RealIpThrottlerGuard,
+    },
   ],
 })
 export class AppModule {}

@@ -2,7 +2,6 @@ import {
   ActivityCategory,
   ExpenseCategory,
   ParticipantRole,
-  ParticipantSex,
   PrismaClient,
   Role,
   TripCategory,
@@ -11,151 +10,56 @@ import { hash } from "bcrypt";
 
 const prisma = new PrismaClient();
 
-async function main() {
+const CURRENCIES: { code: string; name: string; currentRate: string }[] = [
+  { code: "EUR", name: "Euro", currentRate: "4.3250" },
+  { code: "USD", name: "United States Dollar", currentRate: "4.0150" },
+  { code: "GBP", name: "British Pound", currentRate: "5.1500" },
+  { code: "CHF", name: "Swiss Franc", currentRate: "4.4800" },
+  { code: "CZK", name: "Czech Koruna", currentRate: "0.1750" },
+  { code: "SEK", name: "Swedish Krona", currentRate: "0.3900" },
+  { code: "NOK", name: "Norwegian Krone", currentRate: "0.3800" },
+  { code: "DKK", name: "Danish Krone", currentRate: "0.5800" },
+  { code: "JPY", name: "Japanese Yen", currentRate: "0.0270" },
+  { code: "CAD", name: "Canadian Dollar", currentRate: "2.9500" },
+  { code: "AUD", name: "Australian Dollar", currentRate: "2.6800" },
+  { code: "NZD", name: "New Zealand Dollar", currentRate: "2.4200" },
+  { code: "HUF", name: "Hungarian Forint", currentRate: "0.0110" },
+  { code: "CNH", name: "Chinese Yuan", currentRate: "0.5650" },
+  { code: "THB", name: "Thai Baht", currentRate: "0.1180" },
+];
+
+async function seedReferenceData() {
+  await Promise.all(
+    CURRENCIES.map((currency) =>
+      prisma.currency.upsert({
+        where: { code: currency.code },
+        update: {
+          name: currency.name,
+          currentRate: currency.currentRate,
+          isActive: true,
+        },
+        create: { ...currency, isActive: true },
+      }),
+    ),
+  );
+  console.log(`Reference data: ${CURRENCIES.length.toString()} currencies ready.`);
+}
+
+async function seedDemoData() {
+  const userCount = await prisma.user.count();
+  if (userCount > 0) {
+    throw new Error(
+      `Refusing to seed demo data: ${userCount.toString()} user(s) already exist.`,
+    );
+  }
+
   await prisma.user.deleteMany();
+  await prisma.payment.deleteMany();
   await prisma.expense.deleteMany();
   await prisma.activity.deleteMany();
   await prisma.trip.deleteMany();
   await prisma.participant.deleteMany();
   await prisma.exchangeRate.deleteMany();
-  await prisma.currency.deleteMany();
-
-  await Promise.all([
-    prisma.currency.create({
-      data: {
-        code: "EUR",
-        name: "Euro",
-        currentRate: "4.3250",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "USD",
-        name: "United States Dollar",
-        currentRate: "4.0150",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "GBP",
-        name: "British Pound",
-        currentRate: "5.1500",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "CHF",
-        name: "Swiss Franc",
-        currentRate: "4.4800",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "CZK",
-        name: "Czech Koruna",
-        currentRate: "0.1750",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "SEK",
-        name: "Swedish Krona",
-        currentRate: "0.3900",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "NOK",
-        name: "Norwegian Krone",
-        currentRate: "0.3800",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "DKK",
-        name: "Danish Krone",
-        currentRate: "0.5800",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "JPY",
-        name: "Japanese Yen",
-        currentRate: "0.0270",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "CAD",
-        name: "Canadian Dollar",
-        currentRate: "2.9500",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "AUD",
-        name: "Australian Dollar",
-        currentRate: "2.6800",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "NZD",
-        name: "New Zealand Dollar",
-        currentRate: "2.4200",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "HUF",
-        name: "Hungarian Forint",
-        currentRate: "0.0110",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "CNH",
-        name: "Chinese Yuan",
-        currentRate: "0.5650",
-        isActive: true,
-      },
-    }),
-
-    prisma.currency.create({
-      data: {
-        code: "THB",
-        name: "Thai Baht",
-        currentRate: "0.1180",
-        isActive: true,
-      },
-    }),
-  ]);
 
   await Promise.all([
     prisma.exchangeRate.create({
@@ -214,15 +118,6 @@ async function main() {
       data: {
         role: ParticipantRole.ORGANIZER,
         name: "Jan",
-        surname: "Kowalski",
-        email: "jan.kowalski@imejl.pl",
-        phone: "+48 123 456 789",
-        address: "ul. Wrocławska 1, 00-001 Wrocław",
-        iban: "12 3456 7890 1234 5678 9012 3456",
-        isAdult: true,
-        dateOfBirth: new Date("1960-01-01"),
-        placeOfBirth: "Wrocław",
-        sex: ParticipantSex.MALE,
       },
     }),
 
@@ -230,15 +125,6 @@ async function main() {
       data: {
         role: ParticipantRole.PARTICIPANT,
         name: "Anna",
-        surname: "Kowalska",
-        email: "anna.kowalska@imejl.pl",
-        phone: "+48 987 654 321",
-        address: "ul. Krakowska 2137, 69-420 Kraków",
-        iban: "98 7654 3210 9876 5432 1098 7654",
-        isAdult: true,
-        dateOfBirth: new Date("1966-12-31"),
-        sex: ParticipantSex.FEMALE,
-        placeOfBirth: "Kraków",
       },
     }),
 
@@ -246,13 +132,6 @@ async function main() {
       data: {
         role: ParticipantRole.PARTICIPANT,
         name: "Paweł",
-        surname: "Kowalski",
-        email: "panpawel@imejl.pl",
-        address: "ul. Ulicowa 6, 66-666 Miastowo",
-        isAdult: true,
-        dateOfBirth: new Date("2004-02-29"),
-        placeOfBirth: "Urodzinów",
-        sex: ParticipantSex.MALE,
         note: "Student bez budżetu",
       },
     }),
@@ -261,13 +140,6 @@ async function main() {
       data: {
         role: ParticipantRole.GUEST,
         name: "Kasia",
-        surname: "Gość",
-        email: "kasia.gosc@imejl.pl",
-        phone: "+48 888 999 000",
-        address: "ul. Gościnna 7312, 420-69 Gościnnowo",
-        isAdult: true,
-        placeOfBirth: "Gościnnowo",
-        sex: ParticipantSex.FEMALE,
       },
     }),
 
@@ -275,13 +147,6 @@ async function main() {
       data: {
         role: ParticipantRole.VOLUNTEER,
         name: "Tomek",
-        surname: "Pomocnik",
-        email: "tomek.pomocnik@imejl.pl",
-        phone: "+48 111 222 333",
-        address: "ul. Pomocna 96, 7312-024 Pomocnowo",
-        isAdult: true,
-        placeOfBirth: "Pomocnowo",
-        sex: ParticipantSex.MALE,
       },
     }),
 
@@ -289,9 +154,6 @@ async function main() {
       data: {
         role: ParticipantRole.ORGANIZER,
         name: "wsparcie",
-        surname: "dev",
-        email: "your.email@gmail.com",
-        sex: ParticipantSex.MALE,
       },
     }),
   ]);
@@ -487,7 +349,7 @@ async function main() {
         startDate: new Date("2025-08-18T21:00:00Z"),
         endDate: new Date("2025-08-18T23:00:00Z"),
         category: ActivityCategory.SPORTS,
-        note: "FC Barcelona vs Real Madrid",
+        note: "FC Barcelona vs Real Madryt",
         tripId: createdTrips[0].id,
         participants: {
           connect: [
@@ -533,7 +395,7 @@ async function main() {
     prisma.activity.create({
       data: {
         name: "Zwiedzanie Bramy Brandenburskiej",
-        place: "Brama Brandenburskiej, Berlin",
+        place: "Brama Brandenburska, Berlin",
         startDate: new Date("2025-10-11T18:00:00Z"),
         endDate: new Date("2025-10-11T19:30:00Z"),
         category: ActivityCategory.SIGHTSEEING,
@@ -615,7 +477,7 @@ async function main() {
 
     prisma.activity.create({
       data: {
-        name: "Spacer po wydmach w Słowiński Park Narodowy",
+        name: "Spacer po wydmach w Słowińskim Parku Narodowym",
         place: "Słowiński Park Narodowy",
         startDate: new Date("2025-09-09T09:00:00Z"),
         endDate: new Date("2025-09-09T14:00:00Z"),
@@ -814,11 +676,11 @@ async function main() {
     }),
   ]);
 
-  const password = await hash("haslo", 10);
+  const password = await hash(demoPassword(), 10);
   await Promise.all([
     prisma.user.create({
       data: {
-        email: "jan.kowalski@imejl.pl",
+        email: "jan.kowalski@example.com",
         username: "janko",
         password,
         role: Role.ADMIN,
@@ -833,7 +695,7 @@ async function main() {
 
     prisma.user.create({
       data: {
-        email: "anna.kowalska@imejl.pl",
+        email: "anna.kowalska@example.com",
         username: "anka",
         password: password,
         role: Role.USER,
@@ -848,7 +710,7 @@ async function main() {
 
     prisma.user.create({
       data: {
-        email: "panpawel@imejl.pl",
+        email: "panpawel@example.com",
         username: "panpawel",
         password: password,
         role: Role.USER,
@@ -863,7 +725,7 @@ async function main() {
 
     prisma.user.create({
       data: {
-        email: "admin@imejl.pl",
+        email: "admin@example.com",
         username: "admin",
         password: password,
         role: Role.ADMIN,
@@ -871,6 +733,28 @@ async function main() {
       },
     }),
   ]);
+
+  console.log("Demo data seeded.");
+}
+
+function demoPassword(): string {
+  const value = process.env.SEED_DEMO_PASSWORD;
+  if (value === undefined || value.length < 8) {
+    throw new Error("SEED_DEMO_PASSWORD (min 8 chars) is required for demo data.");
+  }
+  return value;
+}
+
+async function main() {
+  await seedReferenceData();
+  if (process.env.SEED_DEMO_DATA === "true") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Refusing to seed demo data in production.");
+    }
+    await seedDemoData();
+  } else {
+    console.log("SEED_DEMO_DATA is not 'true'; seeded reference data only.");
+  }
 }
 
 main()

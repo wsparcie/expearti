@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { participantApi, type Participant } from '@/lib/api'
+import { participantApi  } from '@/lib/api'
+import type {Participant} from '@/lib/api';
 import { useAuth } from '@/components/contexts/AuthContext'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -16,7 +17,7 @@ interface Message {
 const STORAGE_KEY = 'expearti_messages'
 
 function loadMessages(participantId: number): Message[] {
-  if (typeof window === 'undefined') return []
+  if (typeof window === 'undefined') {return []}
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const all: Record<string, Message[]> = raw ? JSON.parse(raw) : {}
@@ -27,19 +28,18 @@ function loadMessages(participantId: number): Message[] {
 }
 
 function saveMessages(participantId: number, msgs: Message[]) {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined') {return}
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const all: Record<string, Message[]> = raw ? JSON.parse(raw) : {}
     all[participantId] = msgs
     localStorage.setItem(STORAGE_KEY, JSON.stringify(all))
   } catch {
-    // ignore
   }
 }
 
 function getInitials(p: Participant): string {
-  return `${p.name.charAt(0)}${p.surname.charAt(0)}`.toUpperCase()
+  return p.name.slice(0, 2).toUpperCase()
 }
 
 function formatTime(iso: string) {
@@ -48,7 +48,7 @@ function formatTime(iso: string) {
 }
 
 export default function MessagesPage() {
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated } = useAuth()
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Participant | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -58,7 +58,7 @@ export default function MessagesPage() {
 
   const { data: participants = [], isLoading } = useQuery<Participant[]>({
     queryKey: ['participants'],
-    queryFn: () => participantApi.getAll(),
+    queryFn: async () => participantApi.getAll(),
     enabled: isAuthenticated,
     select: (response) => {
       const list = Array.isArray(response)
@@ -68,7 +68,6 @@ export default function MessagesPage() {
     },
   })
 
-  // Load messages when selected participant changes
   useEffect(() => {
     if (selected) {
       setMessages(loadMessages(selected.id))
@@ -76,36 +75,35 @@ export default function MessagesPage() {
     }
   }, [selected?.id])
 
-  // Scroll to bottom whenever messages change
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
   const filtered = participants.filter((p) =>
-    `${p.name} ${p.surname}`.toLowerCase().includes(search.toLowerCase()),
+    p.name.toLowerCase().includes(search.toLowerCase()),
   )
 
   const lastMessageFor = (p: Participant) => {
     const msgs = loadMessages(p.id)
-    return msgs.length > 0 ? msgs[msgs.length - 1] : null
+    return msgs.length > 0 ? msgs.at(-1) : null
   }
 
   const sendMessage = () => {
-    if (!selected || !draft.trim()) return
-    const msg: Message = {
+    if (!selected || !draft.trim()) {return}
+    const message: Message = {
       id: `${Date.now()}-${Math.random()}`,
       from: 'me',
       text: draft.trim(),
       timestamp: new Date().toISOString(),
     }
-    const updated = [...messages, msg]
+    const updated = [...messages, message]
     setMessages(updated)
     saveMessages(selected.id, updated)
     setDraft('')
   }
 
   const clearChat = () => {
-    if (!selected) return
+    if (!selected) {return}
     setMessages([])
     saveMessages(selected.id, [])
   }
@@ -126,7 +124,7 @@ export default function MessagesPage() {
               <Input
                 placeholder="Search participants…"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); }}
                 className="pl-9"
               />
             </div>
@@ -147,7 +145,7 @@ export default function MessagesPage() {
                 return (
                   <button
                     key={p.id}
-                    onClick={() => setSelected(p)}
+                    onClick={() => { setSelected(p); }}
                     className={`w-full flex items-center space-x-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left ${
                       selected?.id === p.id
                         ? 'bg-indigo-50 border-r-2 border-indigo-600'
@@ -159,7 +157,7 @@ export default function MessagesPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-medium text-gray-900 truncate">
-                        {p.name} {p.surname}
+                        {p.name}
                       </p>
                       {last ? (
                         <p className="text-xs text-gray-400 truncate">
@@ -168,7 +166,7 @@ export default function MessagesPage() {
                         </p>
                       ) : (
                         <p className="text-xs text-gray-400 truncate">
-                          {p.email ?? p.role}
+                          {p.role}
                         </p>
                       )}
                     </div>
@@ -191,10 +189,10 @@ export default function MessagesPage() {
                   </div>
                   <div>
                     <p className="font-semibold text-gray-900">
-                      {selected.name} {selected.surname}
+                      {selected.name}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {selected.email ?? selected.role}
+                      {selected.role}
                     </p>
                   </div>
                 </div>
@@ -217,27 +215,27 @@ export default function MessagesPage() {
                     <p className="text-sm">No messages yet. Say hello!</p>
                   </div>
                 ) : (
-                  messages.map((msg) => (
+                  messages.map((message) => (
                     <div
-                      key={msg.id}
-                      className={`flex ${msg.from === 'me' ? 'justify-end' : 'justify-start'}`}
+                      key={message.id}
+                      className={`flex ${message.from === 'me' ? 'justify-end' : 'justify-start'}`}
                     >
                       <div
                         className={`max-w-[70%] px-4 py-2 rounded-2xl text-sm ${
-                          msg.from === 'me'
+                          message.from === 'me'
                             ? 'bg-indigo-600 text-white rounded-br-sm'
                             : 'bg-gray-100 text-gray-900 rounded-bl-sm'
                         }`}
                       >
-                        <p>{msg.text}</p>
+                        <p>{message.text}</p>
                         <p
                           className={`text-[10px] mt-1 ${
-                            msg.from === 'me'
+                            message.from === 'me'
                               ? 'text-indigo-200'
                               : 'text-gray-400'
                           }`}
                         >
-                          {formatTime(msg.timestamp)}
+                          {formatTime(message.timestamp)}
                         </p>
                       </div>
                     </div>
@@ -252,7 +250,7 @@ export default function MessagesPage() {
                   ref={inputRef}
                   placeholder={`Message ${selected.name}…`}
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => { setDraft(e.target.value); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()

@@ -1,4 +1,4 @@
-import { ParticipantRole, ParticipantSex } from "@prisma/client";
+import { ParticipantRole, Role } from "@prisma/client";
 
 import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -6,6 +6,7 @@ import type { TestingModule } from "@nestjs/testing";
 
 import { AuthGuard } from "../auth/auth.guard";
 import { RoleGuard } from "../auth/roles/role.guard";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import type { CreateParticipantDto } from "./dto/create-participant.dto";
 import type { UpdateParticipantDto } from "./dto/update-participant.dto";
 import { ParticipantController } from "./participant.controller";
@@ -25,6 +26,18 @@ const mockAuthGuard = {
 
 const mockRoleGuard = {
   canActivate: jest.fn(() => true),
+};
+
+const request = {
+  user: {
+    email: "admin@imejl.pl",
+    username: "admin",
+    role: Role.ADMIN,
+    note: null,
+    updatedAt: new Date(),
+    createdAt: new Date(),
+    isArchived: false,
+  } satisfies UserMetadata,
 };
 
 describe("ParticipantController", () => {
@@ -67,25 +80,17 @@ describe("ParticipantController", () => {
     it("should call service create method", async () => {
       const createParticipantDto: CreateParticipantDto = {
         name: "Adam",
-        surname: "Nowak",
         role: ParticipantRole.PARTICIPANT,
-        email: "adam.nowak@imejl.pl",
-        phone: "123456789",
-        address: "ul. Warszawska 9, 99-999 Warszawa",
-        iban: "16000000000000000000000000",
-        isAdult: true,
-        dateOfBirth: "1990-01-01",
-        placeOfBirth: "Gdańsk",
-        sex: ParticipantSex.MALE,
         note: "uczestnik",
         tripsIds: [1],
         expensesIds: [1],
       };
-      const mockResult = { id: 1, name: "Adam", surname: "Nowak" };
+      const mockResult = { id: 1, name: "Adam" };
       mockParticipantService.create.mockResolvedValue(mockResult);
-      const result = await controller.create(createParticipantDto);
+      const result = await controller.create(request, createParticipantDto);
       expect(mockParticipantService.create).toHaveBeenCalledWith(
         createParticipantDto,
+        request.user,
       );
       expect(result).toBe(mockResult);
     });
@@ -93,25 +98,31 @@ describe("ParticipantController", () => {
 
   describe("findAll", () => {
     it("should call service findAll method", async () => {
-      const mockResult = [{ id: 1, name: "Adam", surname: "Nowak" }];
+      const mockResult = [{ id: 1, name: "Adam" }];
       mockParticipantService.findAll.mockResolvedValue(mockResult);
-      const result = await controller.findAll();
-      expect(mockParticipantService.findAll).toHaveBeenCalledWith({
-        skip: undefined,
-        take: undefined,
-        orderBy: undefined,
-        include: undefined,
-      });
+      const result = await controller.findAll(request);
+      expect(mockParticipantService.findAll).toHaveBeenCalledWith(
+        {
+          skip: 0,
+          take: 100,
+          orderBy: undefined,
+          include: undefined,
+        },
+        request.user,
+      );
       expect(result).toBe(mockResult);
     });
   });
 
   describe("findOne", () => {
     it("should call service findOne method", async () => {
-      const mockResult = { id: 1, name: "Adam", surname: "Nowak" };
+      const mockResult = { id: 1, name: "Adam" };
       mockParticipantService.findOne.mockResolvedValue(mockResult);
-      const result = await controller.findOne(1);
-      expect(mockParticipantService.findOne).toHaveBeenCalledWith(1);
+      const result = await controller.findOne(request, 1);
+      expect(mockParticipantService.findOne).toHaveBeenCalledWith(
+        1,
+        request.user,
+      );
       expect(result).toBe(mockResult);
     });
   });
@@ -125,10 +136,11 @@ describe("ParticipantController", () => {
       };
       const mockResult = { id: 1, name: "Zaktualizowany Adam" };
       mockParticipantService.update.mockResolvedValue(mockResult);
-      const result = await controller.update(1, updateParticipantDto);
+      const result = await controller.update(request, 1, updateParticipantDto);
       expect(mockParticipantService.update).toHaveBeenCalledWith(
         1,
         updateParticipantDto,
+        request.user,
       );
       expect(result).toBe(mockResult);
     });
@@ -136,10 +148,13 @@ describe("ParticipantController", () => {
 
   describe("remove", () => {
     it("should call service remove method", async () => {
-      const mockResult = { id: 1, name: "Adam", surname: "Nowak" };
+      const mockResult = { id: 1, name: "Adam" };
       mockParticipantService.remove.mockResolvedValue(mockResult);
-      const result = await controller.remove(1);
-      expect(mockParticipantService.remove).toHaveBeenCalledWith(1);
+      const result = await controller.remove(request, 1);
+      expect(mockParticipantService.remove).toHaveBeenCalledWith(
+        1,
+        request.user,
+      );
       expect(result).toBe(mockResult);
     });
   });

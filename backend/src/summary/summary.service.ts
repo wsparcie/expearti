@@ -1,30 +1,43 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 
+import { OwnershipService } from "../auth/ownership.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { TripSummaryData } from "./dto/summary-create.dto";
 import {
   TripCloseResponseDto,
   TripSummaryResponseDto,
 } from "./dto/summary-response.dto";
 
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 @Injectable()
 export class SummaryService {
   private readonly logger = new Logger(SummaryService.name);
-
   constructor(
     private database: DatabaseService,
     private emailQueueService: EmailQueueService,
     private currencyService: CurrencyService,
+    private ownership: OwnershipService,
+    private notifications: NotificationsService,
   ) {}
 
-  async closeTripWithEmail(tripId: number): Promise<TripCloseResponseDto> {
+  async closeTripWithEmail(
+    tripId: number,
+    user: UserMetadata,
+  ): Promise<TripCloseResponseDto> {
+    await this.ownership.assertTripOwner(user, tripId);
     const trip = await this.database.trip.findUnique({
       where: { id: tripId },
       include: {
         participants: {
           where: { isArchived: false },
+          include: { user: { select: { email: true } } },
         },
         expenses: {
           where: { isArchived: false },
@@ -48,23 +61,31 @@ export class SummaryService {
       participantExpenses: summary.participantExpenses,
       paymentSummary: summary.paymentSummary,
     };
-    const validParticipants = trip.participants.filter(
-      (participant) =>
-        participant.email !== null && participant.email.length > 0,
+    const accounts = trip.participants.flatMap((participant) =>
+      participant.user.map((account) => ({
+        email: account.email,
+        name: participant.name,
+      })),
     );
-    const emailJobs = validParticipants
-      .map((participant) => {
-        const email = participant.email;
-        if (email !== null) {
-          return {
-            to: email,
-            recipientName: `${participant.name} ${participant.surname}`,
-            tripSummary: emailData,
-          };
+    const recipients = await Promise.all(
+      accounts.map(async ({ email, name }) => {
+        if (!(await this.notifications.shouldNotify(email, "settlement"))) {
+          return null;
         }
-        return null;
-      })
-      .filter((job): job is NonNullable<typeof job> => job !== null);
+        return {
+          to: email,
+          recipientName: name,
+          tripSummary: emailData,
+          unsubscribeUrl: await this.notifications.buildUnsubscribeUrl(
+            email,
+            "settlement",
+          ),
+        };
+      }),
+    );
+    const emailJobs = recipients.filter(
+      (job): job is NonNullable<typeof job> => job !== null,
+    );
     if (emailJobs.length > 0) {
       await this.emailQueueService.addTripSummaryEmailsJob({
         emails: emailJobs,
@@ -78,12 +99,16 @@ export class SummaryService {
     });
     return {
       message: `Trip "${trip.title}" has been closed and email notifications sent.`,
-      emailsSent: validParticipants.length,
+      emailsSent: emailJobs.length,
       summary,
     };
   }
 
-  async calculateSummary(tripId: number): Promise<TripSummaryResponseDto> {
+  async calculateSummary(
+    tripId: number,
+    user: UserMetadata,
+  ): Promise<TripSummaryResponseDto> {
+    await this.ownership.assertTripMember(user, tripId);
     const trip = await this.database.trip.findUnique({
       where: { id: tripId },
       include: {
@@ -103,6 +128,29 @@ export class SummaryService {
     return await this.calculateTripSummary(trip);
   }
 
+  private async toPln(expense: {
+    amount: unknown;
+    amountPLN: unknown;
+    currency: string;
+  }): Promise<number> {
+    if (expense.amountPLN != null) {
+      return Number(expense.amountPLN);
+    }
+    const amount = expense.amount == null ? 0 : Number(expense.amount);
+    try {
+      return await this.currencyService.convertToPLN(
+        amount,
+        expense.currency,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Currency conversion failed for ${expense.currency}`,
+        error,
+      );
+      return amount;
+    }
+  }
+
   private async calculateTripSummary(trip: {
     id: number;
     title: string;
@@ -112,14 +160,13 @@ export class SummaryService {
     expenses: {
       id: number;
       amount: unknown;
+      amountPLN: unknown;
       currency: string;
       participantId: number | null;
     }[];
     participants: {
       id: number;
       name: string;
-      surname: string;
-      email: string | null;
     }[];
   }): Promise<TripSummaryResponseDto> {
     let totalExpensesPLN = 0;
@@ -134,24 +181,13 @@ export class SummaryService {
         expensesByCurrency[currency] = 0;
       }
       expensesByCurrency[currency] += amount;
-      try {
-        const convertedAmount = await this.currencyService.convertToPLN(
-          amount,
-          currency,
-        );
-        totalExpensesPLN += convertedAmount;
-      } catch (error) {
-        this.logger.error(`Currency conversion failed for ${currency}`, error);
-        totalExpensesPLN += amount;
-      }
+      totalExpensesPLN += await this.toPln(expense);
     }
     const participantExpenseMap = new Map<
       number,
       {
         participantId: number;
         name: string;
-        surname: string;
-        email: string;
         totalSpent: number;
         expenseCount: number;
       }
@@ -160,8 +196,6 @@ export class SummaryService {
       participantExpenseMap.set(participant.id, {
         participantId: participant.id,
         name: participant.name,
-        surname: participant.surname,
-        email: participant.email ?? "",
         totalSpent: 0,
         expenseCount: 0,
       });
@@ -175,34 +209,22 @@ export class SummaryService {
           expense.participantId,
         );
         if (participantData !== undefined) {
-          const amount =
-            expense.amount !== null && expense.amount !== undefined
-              ? Number(expense.amount)
-              : 0;
-          try {
-            const convertedAmount = await this.currencyService.convertToPLN(
-              amount,
-              expense.currency,
-            );
-            participantData.totalSpent += convertedAmount;
-            participantData.expenseCount += 1;
-          } catch (error) {
-            this.logger.error(
-              `Currency conversion failed for ${expense.currency}`,
-              error,
-            );
-            participantData.totalSpent += amount;
-            participantData.expenseCount += 1;
-          }
+          participantData.totalSpent += await this.toPln(expense);
+          participantData.expenseCount += 1;
         }
       }
     }
-    const participantExpenses = [...participantExpenseMap.values()];
+    const participantExpenses = [...participantExpenseMap.values()].map(
+      (participant) => ({
+        ...participant,
+        totalSpent: round2(participant.totalSpent),
+      }),
+    );
     const averagePerPerson =
       totalExpensesPLN / Math.max(trip.participants.length, 1);
     const paymentSummary: { from: string; to: string; amount: number }[] = [];
     const balances = participantExpenses.map((p) => ({
-      name: `${p.name} ${p.surname}`,
+      name: p.name,
       balance: p.totalSpent - averagePerPerson,
     }));
     const creditors = balances
@@ -222,7 +244,7 @@ export class SummaryService {
           paymentSummary.push({
             from: debtor.name,
             to: creditor.name,
-            amount: paymentAmount,
+            amount: round2(paymentAmount),
           });
           remainingDebt -= paymentAmount;
           creditor.balance -= paymentAmount;
@@ -235,7 +257,7 @@ export class SummaryService {
       destination: trip.destination ?? undefined,
       startDate: trip.startDate ?? undefined,
       endDate: trip.endDate ?? undefined,
-      totalExpenses: totalExpensesPLN,
+      totalExpenses: round2(totalExpensesPLN),
       expensesByCurrency,
       participantExpenses,
       paymentSummary,

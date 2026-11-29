@@ -2,6 +2,7 @@ import { Role } from "@prisma/client";
 
 import type { ExecutionContext } from "@nestjs/common";
 import { UnauthorizedException } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
@@ -31,6 +32,10 @@ describe("AuthGuard", () => {
     validateToken: jest.fn(),
   };
 
+  const mockReflector = {
+    getAllAndOverride: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -38,6 +43,10 @@ describe("AuthGuard", () => {
         {
           provide: AuthService,
           useValue: mockAuthService,
+        },
+        {
+          provide: Reflector,
+          useValue: mockReflector,
         },
       ],
     }).compile();
