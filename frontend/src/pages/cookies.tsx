@@ -48,6 +48,12 @@ export default function CookiePolicy() {
         required for the service to work; signing out clears them. You can also
         remove them from your browser settings, but you will be signed out.
       </p>
+
+      <p className="mt-4 text-sm leading-6 text-gray-700">
+        Besides cookies, your browser&apos;s local storage holds your interface
+        and notification preferences (<code>user_settings</code>). It contains
+        no tracking data and can be cleared in your browser settings.
+      </p>
     </div>
   )
 }
