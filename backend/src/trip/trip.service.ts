@@ -54,7 +54,7 @@ export class TripService {
     if (user.role === Role.ADMIN || user.role === Role.TRIPCOORD) {
       return {};
     }
-    return { participants: { some: { email: user.email } } };
+    return { participants: { some: { user: { some: { email: user.email } } } } };
   }
 
   async findAll(options: TripOptions | undefined, user: UserMetadata) {

@@ -77,21 +77,10 @@ export enum Role {
   USER = 'USER',
 }
 
-export enum ParticipantSex {
-  FEMALE = 'FEMALE',
-  MALE = 'MALE',
-  OTHER = 'OTHER',
-}
-
 export interface Participant {
   id: number
   name: string
-  surname: string
   role: ParticipantRole
-  email?: string
-  phone?: string
-  isAdult: boolean
-  sex: ParticipantSex
   note?: string
   createdAt: string
   updatedAt: string
@@ -165,12 +154,7 @@ export interface User {
 
 export interface CreateParticipantDto {
   name: string
-  surname: string
   role: ParticipantRole
-  email?: string
-  phone?: string
-  isAdult: boolean
-  sex: ParticipantSex
   note?: string
   tripsIds?: number[]
   expensesIds?: number[]
@@ -565,7 +549,6 @@ export interface InvitationPreview {
     startDate?: string | null
     endDate?: string | null
   } | null
-  email: string | null
   role: string
   expiresAt: string
 }
@@ -577,6 +560,11 @@ export const invitationApi = {
     api.post(`/invitations/${token}/accept`).then((res) => res.data),
   decline: async (token: string): Promise<{ message: string }> =>
     api.post(`/invitations/${token}/decline`).then((res) => res.data),
+  create: async (
+    tripId: number,
+    data: { role?: string; expiresInDays?: number } = {},
+  ): Promise<{ link: string; expiresAt: string }> =>
+    api.post(`/trip/${tripId}/invitations`, data).then((res) => res.data),
 }
 
 export interface TripSummary {
@@ -587,8 +575,7 @@ export interface TripSummary {
   participantExpenses: {
     participantId: number
     name: string
-    surname: string
-    email: string
+      email: string
     totalSpent: number
     expenseCount: number
   }[]

@@ -6,16 +6,13 @@ import {
 
 import {
   BadRequestException,
-  ForbiddenException,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
 import { OwnershipService } from "../auth/ownership.service";
 import { DatabaseService } from "../database/database.service";
-import { EmailQueueService } from "../email/email-queue.service";
-import { NotificationsService } from "../notifications/notifications.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { InvitationService } from "./invitation.service";
 
 const mockDatabase = {
@@ -27,14 +24,13 @@ const mockDatabase = {
     findMany: jest.fn(),
     update: jest.fn(),
   },
-  participant: { findUnique: jest.fn(), create: jest.fn() },
+  participant: { create: jest.fn() },
+  user: { findUnique: jest.fn(), update: jest.fn() },
 };
 const mockOwnership = {
   assertTripOwner: jest.fn(),
   assertTripMember: jest.fn(),
 };
-const mockEmailQueue = { addAuthEmailJob: jest.fn() };
-const mockNotifications = { shouldNotify: jest.fn().mockResolvedValue(true) };
 
 const user: UserMetadata = {
   email: "me@example.com",
@@ -49,7 +45,6 @@ const user: UserMetadata = {
 const pendingInvitation = (overrides: Record<string, unknown> = {}) => ({
   id: "inv1",
   tokenHash: "hash",
-  email: null,
   role: ParticipantRole.PARTICIPANT,
   status: InvitationStatus.PENDING,
   invitedBy: "owner@example.com",
@@ -69,8 +64,6 @@ describe("InvitationService", () => {
         InvitationService,
         { provide: DatabaseService, useValue: mockDatabase },
         { provide: OwnershipService, useValue: mockOwnership },
-        { provide: EmailQueueService, useValue: mockEmailQueue },
-        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -81,50 +74,28 @@ describe("InvitationService", () => {
     jest.clearAllMocks();
   });
 
-  it("creates an invitation and emails the invitee", async () => {
+  it("creates an invitation link without storing any email address", async () => {
     mockDatabase.trip.findUnique.mockResolvedValue({ id: 1, title: "Trip" });
-    mockDatabase.tripInvitation.create.mockResolvedValue(
-      pendingInvitation({ email: "invitee@example.com" }),
-    );
+    mockDatabase.tripInvitation.create.mockResolvedValue(pendingInvitation());
 
-    const result = await service.create(1, user, {
-      email: "invitee@example.com",
-    });
+    const result = await service.create(1, user, {});
 
     expect(mockOwnership.assertTripOwner).toHaveBeenCalledWith(user, 1);
     expect(result.token).toMatch(/^[a-f0-9]{64}$/);
-    expect(mockEmailQueue.addAuthEmailJob).toHaveBeenCalledWith(
-      expect.objectContaining({ to: "invitee@example.com" }),
-    );
-  });
-
-  it("skips the invite email when the recipient opted out", async () => {
-    mockDatabase.trip.findUnique.mockResolvedValue({ id: 1, title: "Trip" });
-    mockDatabase.tripInvitation.create.mockResolvedValue(
-      pendingInvitation({ email: "invitee@example.com" }),
-    );
-    mockNotifications.shouldNotify.mockResolvedValueOnce(false);
-
-    await service.create(1, user, { email: "invitee@example.com" });
-
-    expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
-  });
-
-  it("rejects accepting an invitation addressed to another email", async () => {
-    mockDatabase.tripInvitation.findUnique.mockResolvedValue(
-      pendingInvitation({ email: "other@example.com" }),
-    );
-    await expect(service.accept("token", user)).rejects.toThrow(
-      ForbiddenException,
-    );
-    expect(mockDatabase.trip.update).not.toHaveBeenCalled();
+    expect(result.link).toContain(result.token);
+    const data = mockDatabase.tripInvitation.create.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("email");
   });
 
   it("accepts a link invitation and links the participant to the trip", async () => {
     mockDatabase.tripInvitation.findUnique.mockResolvedValue(
       pendingInvitation(),
     );
-    mockDatabase.participant.findUnique.mockResolvedValue(null);
+    mockDatabase.user.findUnique.mockResolvedValue({
+      participantId: null,
+      username: "me",
+    });
+    mockDatabase.user.update.mockResolvedValue({});
     mockDatabase.participant.create.mockResolvedValue({ id: 5 });
     mockDatabase.trip.update.mockResolvedValue({ id: 1 });
     mockDatabase.tripInvitation.update.mockResolvedValue({});

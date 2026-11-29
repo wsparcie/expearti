@@ -368,9 +368,9 @@ describe("UserService", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         isArchived: false,
-        participantId: "uzytkownik@imejl.pl",
+        participantId: 7,
       };
-      const participant = { id: 7, email: "uzytkownik@imejl.pl", name: "U" };
+      const participant = { id: 7, name: "U" };
       mockDatabaseService.user.findUnique.mockResolvedValue(user);
       mockDatabaseService.participant.findUnique.mockResolvedValue(participant);
       mockDatabaseService.trip.findMany.mockResolvedValue([{ id: 1 }]);
@@ -409,7 +409,7 @@ describe("UserService", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         isArchived: false,
-        participantId: "uzytkownik@imejl.pl",
+        participantId: 7,
       };
       mockDatabaseService.user.findUnique.mockResolvedValue(user);
       mockDatabaseService.user.delete.mockResolvedValue(user);
@@ -421,10 +421,8 @@ describe("UserService", () => {
         where: { email: "uzytkownik@imejl.pl" },
       });
       expect(mockDatabaseService.participant.update).toHaveBeenCalledWith({
-        where: { email: "uzytkownik@imejl.pl" },
+        where: { id: 7 },
         data: expect.objectContaining({
-          email: null,
-          phone: null,
           isArchived: true,
         }),
       });

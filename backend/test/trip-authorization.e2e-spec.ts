@@ -1,4 +1,4 @@
-import { ParticipantRole, ParticipantSex, TripCategory } from "@prisma/client";
+import { ParticipantRole, TripCategory } from "@prisma/client";
 import type { App } from "supertest/types";
 import request from "supertest";
 
@@ -56,11 +56,8 @@ describe("Trip authorization (e2e)", () => {
     const participant = await testPrisma.participant.create({
       data: {
         name: "Owner",
-        surname: "User",
-        email: ownerEmail,
         role: ParticipantRole.ORGANIZER,
-        sex: ParticipantSex.OTHER,
-        isAdult: true,
+        user: { connect: { email: ownerEmail } },
       },
     });
     const trip = await testPrisma.trip.create({
@@ -77,10 +74,10 @@ describe("Trip authorization (e2e)", () => {
     await testPrisma.trip.deleteMany({
       where: { title: { startsWith: "E2E Trip" } },
     });
-    await testPrisma.user.deleteMany({
-      where: { email: { startsWith: "e2e-trip-" } },
-    });
     await testPrisma.participant.deleteMany({
+      where: { user: { some: { email: { startsWith: "e2e-trip-" } } } },
+    });
+    await testPrisma.user.deleteMany({
       where: { email: { startsWith: "e2e-trip-" } },
     });
     await app.close();

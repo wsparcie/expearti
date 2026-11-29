@@ -42,12 +42,6 @@ enum ParticipantRole {
   OTHER
 }
 
-enum ParticipantSex {
-  FEMALE
-  MALE
-  OTHER
-}
-
 enum ActivityCategory {
   SIGHTSEEING
   LEISURE
@@ -155,7 +149,6 @@ model Trip {
 model TripInvitation {
   id        String           @id @default(cuid())
   tokenHash String           @unique @db.VarChar(64)
-  email     String?          @db.VarChar(200)
   role      ParticipantRole  @default(PARTICIPANT)
   status    InvitationStatus @default(PENDING)
   invitedBy String?          @db.VarChar(200)
@@ -167,17 +160,12 @@ model TripInvitation {
   trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([tripId])
-  @@index([email])
 }
 
 model Participant {
   id           Int             @id @default(autoincrement())
   name         String          @db.VarChar(100)
-  surname      String          @db.VarChar(100)
-  email        String?         @unique @db.VarChar(200)
-  phone        String?         @db.VarChar(25)
   isAdult      Boolean         @default(true)
-  sex          ParticipantSex
   role         ParticipantRole
   note         String?         @db.Text
   createdBy    String?         @db.VarChar(200)
@@ -213,8 +201,8 @@ model User {
   notifySettlement  Boolean @default(true)
   notifyInvitations Boolean @default(true)
 
-  participantId String?
-  participant   Participant? @relation(fields: [participantId], references: [email], onDelete: Cascade, onUpdate: Cascade)
+  participantId Int?
+  participant   Participant? @relation(fields: [participantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   authTokens    AuthToken[]
 
   @@index([participantId])

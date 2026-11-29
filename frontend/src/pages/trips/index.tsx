@@ -335,7 +335,7 @@ export default function TripsPage() {
                   onChange={(e) =>
                     { setFormData({ ...formData, note: e.target.value }); }
                   }
-                  placeholder="Additional notes about the trip..."
+                  placeholder="Additional notes (do not enter personal data)"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   rows={3}
                 />

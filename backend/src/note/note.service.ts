@@ -26,7 +26,7 @@ export class NoteService {
     return {
       OR: [
         { createdBy: user.email },
-        { trip: { participants: { some: { email: user.email } } } },
+        { trip: { participants: { some: { user: { some: { email: user.email } } } } } },
       ],
     };
   }
