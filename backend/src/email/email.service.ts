@@ -11,10 +11,11 @@ export class EmailService {
   private transporter: nodemailer.Transporter;
 
   constructor() {
+    const port = Number.parseInt(process.env.EMAIL_PORT ?? "587", 10);
     this.transporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST ?? "smtp.gmail.com",
-      port: Number.parseInt(process.env.EMAIL_PORT ?? "587", 10),
-      secure: process.env.EMAIL_PORT === "465",
+      port,
+      secure: port === 465,
       auth: {
         user: process.env.EMAIL_USER ?? "",
         pass: process.env.EMAIL_PASS ?? "",
@@ -59,10 +60,14 @@ export class EmailService {
     participantEmail: string,
     participantName: string,
     tripSummary: TripSummaryData,
+    unsubscribeUrl?: string,
   ): Promise<void> {
     try {
       const subject = `Trip Summary: ${tripSummary.tripTitle}`;
-      const text = this.generateTripSummaryText(participantName, tripSummary);
+      let text = this.generateTripSummaryText(participantName, tripSummary);
+      if (unsubscribeUrl !== undefined && unsubscribeUrl !== "") {
+        text += `\nTo stop receiving settlement emails, unsubscribe here:\n${unsubscribeUrl}\n`;
+      }
       await this.sendEmail({
         to: participantEmail,
         subject,
@@ -108,7 +113,7 @@ export class EmailService {
     text += `\n`;
     text += `PARTICIPANT EXPENSES:\n`;
     for (const participant of summary.participantExpenses) {
-      text += `- ${participant.name} ${participant.surname}: ${participant.totalSpent.toFixed(2)} PLN (${String(participant.expenseCount)} expenses)\n`;
+      text += `- ${participant.name}: ${participant.totalSpent.toFixed(2)} PLN (${String(participant.expenseCount)} expenses)\n`;
     }
     text += `\n`;
     if (summary.paymentSummary.length > 0) {

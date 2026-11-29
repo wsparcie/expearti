@@ -1,20 +1,14 @@
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useQuery } from '@tanstack/react-query'
+import type { Trip, Expense, Activity, Recommendation } from '@/lib/api'
 import {
-  participantApi,
   tripApi,
   expenseApi,
   activityApi,
   recommendationApi,
   enumUtils,
-  Trip,
-  Expense,
-  Activity,
-  Participant,
-  Recommendation,
 } from '@/lib/api'
-import { useRouter } from 'next/router'
 import { formatDate } from '@/lib/utils'
 import { useAuth } from '@/components/contexts/AuthContext'
 
@@ -24,44 +18,38 @@ interface TripStats {
 }
 
 export default function Dashboard() {
-  const router = useRouter()
-  const { isAuthenticated, loading, user } = useAuth()
+  const { isAuthenticated, loading } = useAuth()
 
   const { data: expenses } = useQuery<Expense[]>({
     queryKey: ['expenses'],
-    queryFn: () => expenseApi.getAll(),
+    queryFn: async () => expenseApi.getAll(),
     enabled: isAuthenticated,
   })
 
   const { data: trips } = useQuery<Trip[]>({
     queryKey: ['trips'],
-    queryFn: () => tripApi.getAll(),
+    queryFn: async () => tripApi.getAll(),
     enabled: isAuthenticated,
   })
 
-  const { data: participants } = useQuery<Participant[]>({
-    queryKey: ['participants'],
-    queryFn: () => participantApi.getAll(),
-    enabled: isAuthenticated,
-  })
 
   const { data: activities } = useQuery<Activity[]>({
     queryKey: ['activities'],
-    queryFn: () => activityApi.getAll(),
+    queryFn: async () => activityApi.getAll(),
     enabled: isAuthenticated,
   })
 
   const { data: recommendationsRaw } = useQuery<Recommendation[]>({
     queryKey: ['recommendations'],
-    queryFn: () => recommendationApi.getAll(),
+    queryFn: async () => recommendationApi.getAll(),
     enabled: isAuthenticated,
     select: (response: Recommendation[] | { data: Recommendation[] }) => {
-      if (Array.isArray(response)) return response
+      if (Array.isArray(response)) {return response}
       if (
         response &&
-        Array.isArray((response as { data: Recommendation[] }).data)
+        Array.isArray((response).data)
       )
-        return (response as { data: Recommendation[] }).data
+        {return (response).data}
       return []
     },
   })
@@ -86,7 +74,6 @@ export default function Dashboard() {
   if (!isAuthenticated) {
     return null
   }
-  const participantsData = participants || []
   const tripsData = trips || []
   const expensesData = expenses || []
   const activitiesData = activities || []
@@ -94,7 +81,7 @@ export default function Dashboard() {
   const currentActivity = activitiesData[0] || ({} as Activity)
   const calculateTripStats = (trip: Trip): TripStats => {
     if (!trip.startDate || !trip.endDate)
-      return { daysLeft: 0, budgetLeft: trip.budget || 0 }
+      {return { daysLeft: 0, budgetLeft: trip.budget || 0 }}
     const now = new Date()
     const end = new Date(trip.endDate)
     const daysLeft = Math.max(
@@ -113,7 +100,7 @@ export default function Dashboard() {
   }
   const tripStats = calculateTripStats(currentTrip)
   const formatActivityTimespan = (activity: Activity): string => {
-    if (!activity.startDate || !activity.endDate) return 'Not set'
+    if (!activity.startDate || !activity.endDate) {return 'Not set'}
     const start = new Date(activity.startDate).toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',

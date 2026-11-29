@@ -1,4 +1,5 @@
-import { type ClassValue, clsx } from 'clsx'
+import {  clsx } from 'clsx'
+import type {ClassValue} from 'clsx';
 import { twMerge } from 'tailwind-merge'
 
 export function cn(...inputs: ClassValue[]) {
@@ -6,12 +7,12 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatCurrency(amount: number | string | null | undefined) {
-  if (amount === null || amount === undefined) return '$0.00'
-  const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount
+  if (amount === null || amount === undefined) {return '$0.00'}
+  const numberAmount = typeof amount === 'string' ? Number.parseFloat(amount) : amount
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-  }).format(numAmount)
+  }).format(numberAmount)
 }
 
 export function formatDate(date: string) {

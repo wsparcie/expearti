@@ -1,4 +1,5 @@
-import { ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { useRouter } from 'next/router'
 import { Navigation } from './navigation'
 import { Header } from './header'
 import { Footer } from './footer'
@@ -10,6 +11,20 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const { isAuthenticated, loading } = useAuth()
+  const router = useRouter()
+
+  const isLanding = router.pathname === '/'
+
+  if (isLanding) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main>{children}</main>
+        <Footer />
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Header />

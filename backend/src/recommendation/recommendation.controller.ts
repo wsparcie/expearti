@@ -1,34 +1,52 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { RecommendationService } from './recommendation.service';
-import { CreateRecommendationDto } from './dto/create-recommendation.dto';
-import { UpdateRecommendationDto } from './dto/update-recommendation.dto';
+import { Role } from "@prisma/client";
 
-@Controller('recommendation')
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from "@nestjs/common";
+
+import { Roles } from "../auth/roles/role.decorator";
+import { CreateRecommendationDto } from "./dto/create-recommendation.dto";
+import { UpdateRecommendationDto } from "./dto/update-recommendation.dto";
+import { RecommendationService } from "./recommendation.service";
+
+@Controller("recommendation")
 export class RecommendationController {
   constructor(private readonly recommendationService: RecommendationService) {}
 
   @Post()
-  create(@Body() createRecommendationDto: CreateRecommendationDto) {
+  @Roles(Role.ADMIN)
+  async create(@Body() createRecommendationDto: CreateRecommendationDto) {
     return this.recommendationService.create(createRecommendationDto);
   }
 
   @Get()
-  findAll() {
+  async findAll() {
     return this.recommendationService.findAll();
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
+  @Get(":id")
+  async findOne(@Param("id") id: string) {
     return this.recommendationService.findOne(+id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateRecommendationDto: UpdateRecommendationDto) {
+  @Patch(":id")
+  @Roles(Role.ADMIN)
+  async update(
+    @Param("id") id: string,
+    @Body() updateRecommendationDto: UpdateRecommendationDto,
+  ) {
     return this.recommendationService.update(+id, updateRecommendationDto);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
+  @Delete(":id")
+  @Roles(Role.ADMIN)
+  async remove(@Param("id") id: string) {
     return this.recommendationService.remove(+id);
   }
 }

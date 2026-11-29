@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import {
   activityApi,
   expenseApi,
-  tripApi,
-  type Activity,
-  type Expense,
-  type Trip,
+  tripApi
+  
+  
+  
 } from '@/lib/api'
+import type {Activity, Expense, Trip} from '@/lib/api';
 import { useAuth } from '@/components/contexts/AuthContext'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -34,9 +35,8 @@ function buildNotifications(
   const now = new Date()
   const notes: Notification[] = []
 
-  // Upcoming activities in the next 7 days
   for (const a of activities) {
-    if (!a.startDate || a.isArchived) continue
+    if (!a.startDate || a.isArchived) {continue}
     const start = new Date(a.startDate)
     const diff = (start.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
     if (diff >= 0 && diff <= 7) {
@@ -50,9 +50,8 @@ function buildNotifications(
     }
   }
 
-  // Budget warnings: expense amount exceeds trip budget
   for (const trip of trips) {
-    if (trip.isArchived || !trip.budget) continue
+    if (trip.isArchived || !trip.budget) {continue}
     const tripExpenses = expenses.filter(
       (e) => e.tripId === trip.id && !e.isArchived,
     )
@@ -76,9 +75,8 @@ function buildNotifications(
     }
   }
 
-  // Trips starting soon (next 3 days)
   for (const trip of trips) {
-    if (!trip.startDate || trip.isArchived) continue
+    if (!trip.startDate || trip.isArchived) {continue}
     const start = new Date(trip.startDate)
     const diff = (start.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
     if (diff >= 0 && diff <= 3) {
@@ -92,10 +90,9 @@ function buildNotifications(
     }
   }
 
-  // Sort: warnings first, then by date desc
   return notes.sort((a, b) => {
-    if (a.type === 'warning' && b.type !== 'warning') return -1
-    if (a.type !== 'warning' && b.type === 'warning') return 1
+    if (a.type === 'warning' && b.type !== 'warning') {return -1}
+    if (a.type !== 'warning' && b.type === 'warning') {return 1}
     return new Date(b.date).getTime() - new Date(a.date).getTime()
   })
 }
@@ -117,19 +114,19 @@ export default function NotificationsPage() {
 
   const { data: activities = [] } = useQuery<Activity[]>({
     queryKey: ['activities'],
-    queryFn: () => activityApi.getAll(),
+    queryFn: async () => activityApi.getAll(),
     enabled: isAuthenticated,
   })
 
   const { data: expenses = [] } = useQuery<Expense[]>({
     queryKey: ['expenses'],
-    queryFn: () => expenseApi.getAll(),
+    queryFn: async () => expenseApi.getAll(),
     enabled: isAuthenticated,
   })
 
   const { data: trips = [] } = useQuery<Trip[]>({
     queryKey: ['trips'],
-    queryFn: () => tripApi.getAll(),
+    queryFn: async () => tripApi.getAll(),
     enabled: isAuthenticated,
   })
 

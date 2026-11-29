@@ -27,6 +27,27 @@ export class CurrencyService {
     });
   }
 
+  async getRatesStatus() {
+    const staleAfterHours = Number.parseInt(
+      process.env.RATES_STALE_AFTER_HOURS ?? "48",
+      10,
+    );
+    const latest = await this.databaseService.exchangeRate.findFirst({
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true, source: true },
+    });
+    const updatedAt = latest?.createdAt ?? null;
+    const stale =
+      updatedAt === null ||
+      Date.now() - updatedAt.getTime() > staleAfterHours * 3_600_000;
+    return {
+      updatedAt,
+      stale,
+      staleAfterHours,
+      source: latest?.source ?? null,
+    };
+  }
+
   async findOne(code: string) {
     const currency = await this.databaseService.currency.findUnique({
       where: { code },

@@ -6,13 +6,14 @@ import {
   tripApi,
   expenseApi,
   activityApi,
-  type Activity as ApiActivity,
+  
   ActivityCategory,
-  enumUtils,
-  type Trip,
-  type Participant,
-  type Expense,
+  enumUtils
+  
+  
+  
 } from '@/lib/api'
+import type {Activity as ApiActivity, Trip, Participant, Expense} from '@/lib/api';
 
 type Activity = ApiActivity & { note?: string }
 import { Button } from '@/components/ui/button'
@@ -23,7 +24,7 @@ import { formatDate } from '@/lib/utils'
 
 export default function ActivitiesPage() {
   const router = useRouter()
-  const { trip: tripIdParam } = router.query
+  const { trip: tripIdParameter } = router.query
 
   const [isCreating, setIsCreating] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -34,7 +35,7 @@ export default function ActivitiesPage() {
     endDate: '',
     category: ActivityCategory.OTHER,
     note: '',
-    tripId: tripIdParam ? String(tripIdParam) : '',
+    tripId: tripIdParameter ? String(tripIdParameter) : '',
     participantsIds: [] as string[],
     expensesIds: [] as string[],
   })
@@ -43,56 +44,56 @@ export default function ActivitiesPage() {
 
   const { data: activities, isLoading } = useQuery({
     queryKey: ['activities'],
-    queryFn: () => activityApi.getAll(),
+    queryFn: async () => activityApi.getAll(),
     select: (response) => {
-      if (Array.isArray(response)) return response
-      if (response?.data && Array.isArray(response.data)) return response.data
+      if (Array.isArray(response)) {return response}
+      if (response?.data && Array.isArray(response.data)) {return response.data}
       if (response?.data?.data && Array.isArray(response.data.data))
-        return response.data.data
+        {return response.data.data}
       return []
     },
   })
 
   const { data: participants } = useQuery({
     queryKey: ['participants'],
-    queryFn: () => participantApi.getAll(),
+    queryFn: async () => participantApi.getAll(),
     enabled: isCreating || editingId !== null,
     select: (response) => {
-      if (Array.isArray(response)) return response
-      if (response?.data && Array.isArray(response.data)) return response.data
+      if (Array.isArray(response)) {return response}
+      if (response?.data && Array.isArray(response.data)) {return response.data}
       if (response?.data?.data && Array.isArray(response.data.data))
-        return response.data.data
+        {return response.data.data}
       return []
     },
   })
 
   const { data: trips } = useQuery({
     queryKey: ['trips'],
-    queryFn: () => tripApi.getAll(),
+    queryFn: async () => tripApi.getAll(),
     enabled: isCreating || editingId !== null,
     select: (response) => {
-      if (Array.isArray(response)) return response
-      if (response?.data && Array.isArray(response.data)) return response.data
+      if (Array.isArray(response)) {return response}
+      if (response?.data && Array.isArray(response.data)) {return response.data}
       if (response?.data?.data && Array.isArray(response.data.data))
-        return response.data.data
+        {return response.data.data}
       return []
     },
   })
 
   const { data: expenses } = useQuery({
     queryKey: ['expenses'],
-    queryFn: () => expenseApi.getAll(),
+    queryFn: async () => expenseApi.getAll(),
     enabled: isCreating || editingId !== null,
     select: (response) => {
-      if (Array.isArray(response)) return response
-      if (response?.data && Array.isArray(response.data)) return response.data
+      if (Array.isArray(response)) {return response}
+      if (response?.data && Array.isArray(response.data)) {return response.data}
       if (response?.data?.data && Array.isArray(response.data.data))
-        return response.data.data
+        {return response.data.data}
       return []
     },
   })
 
-  type ActivityInput = {
+  interface ActivityInput {
     name: string
     place?: string
     startDate?: string
@@ -105,38 +106,38 @@ export default function ActivitiesPage() {
   }
 
   const createMutation = useMutation({
-    mutationFn: (data: ActivityInput) =>
+    mutationFn: async (data: ActivityInput) =>
       activityApi.create({
         ...data,
-        tripId: data.tripId ? parseInt(data.tripId) : undefined,
+        tripId: data.tripId ? Number.parseInt(data.tripId) : undefined,
         participantsIds: data.participantsIds
-          ? data.participantsIds.map((id) => parseInt(id))
+          ? data.participantsIds.map((id) => Number.parseInt(id))
           : undefined,
         expensesIds: data.expenseIds
-          ? data.expenseIds.map((id) => parseInt(id))
+          ? data.expenseIds.map((id) => Number.parseInt(id))
           : undefined,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activities'] })
+      void queryClient.invalidateQueries({ queryKey: ['activities'] })
       setIsCreating(false)
       resetForm()
     },
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: ActivityInput }) =>
+    mutationFn: async ({ id, data }: { id: number; data: ActivityInput }) =>
       activityApi.update(id, {
         ...data,
-        tripId: data.tripId ? parseInt(data.tripId) : undefined,
+        tripId: data.tripId ? Number.parseInt(data.tripId) : undefined,
         participantsIds: data.participantsIds
-          ? data.participantsIds.map((id) => parseInt(id))
+          ? data.participantsIds.map((id) => Number.parseInt(id))
           : undefined,
         expensesIds: data.expenseIds
-          ? data.expenseIds.map((id) => parseInt(id))
+          ? data.expenseIds.map((id) => Number.parseInt(id))
           : undefined,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activities'] })
+      void queryClient.invalidateQueries({ queryKey: ['activities'] })
       setEditingId(null)
       resetForm()
     },
@@ -145,7 +146,7 @@ export default function ActivitiesPage() {
   const deleteMutation = useMutation({
     mutationFn: activityApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activities'] })
+      void queryClient.invalidateQueries({ queryKey: ['activities'] })
     },
   })
 
@@ -157,7 +158,7 @@ export default function ActivitiesPage() {
       endDate: '',
       category: ActivityCategory.OTHER,
       note: '',
-      tripId: tripIdParam ? String(tripIdParam) : '',
+      tripId: tripIdParameter ? String(tripIdParameter) : '',
       participantsIds: [],
       expensesIds: [],
     })
@@ -185,10 +186,10 @@ export default function ActivitiesPage() {
       note: activity.note || '',
       tripId: activity.tripId ? String(activity.tripId) : '',
       participantsIds: activity.participantsIds
-        ? activity.participantsIds.map((id) => String(id))
+        ? activity.participantsIds.map(String)
         : [],
       expensesIds: activity.expensesIds
-        ? activity.expensesIds.map((id) => String(id))
+        ? activity.expensesIds.map(String)
         : [],
     })
     setIsCreating(false)
@@ -219,7 +220,7 @@ export default function ActivitiesPage() {
           </p>
         </div>
         <Button
-          onClick={() => setIsCreating(true)}
+          onClick={() => { setIsCreating(true); }}
           disabled={isCreating || editingId !== null}
         >
           <Plus size={16} className="mr-2" />
@@ -227,8 +228,7 @@ export default function ActivitiesPage() {
         </Button>
       </div>
 
-      {(isCreating || editingId !== null) && (
-        <Card>
+      {(isCreating || editingId !== null) ? <Card>
           <CardHeader>
             <CardTitle>
               {editingId ? 'Edit Activity' : 'Create New Activity'}
@@ -247,7 +247,7 @@ export default function ActivitiesPage() {
                   id="name"
                   value={formData.name}
                   onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
+                    { setFormData({ ...formData, name: e.target.value }); }
                   }
                   required
                 />
@@ -263,7 +263,7 @@ export default function ActivitiesPage() {
                   id="place"
                   value={formData.place}
                   onChange={(e) =>
-                    setFormData({ ...formData, place: e.target.value })
+                    { setFormData({ ...formData, place: e.target.value }); }
                   }
                 />
               </div>
@@ -280,7 +280,7 @@ export default function ActivitiesPage() {
                     type="date"
                     value={formData.startDate}
                     onChange={(e) =>
-                      setFormData({ ...formData, startDate: e.target.value })
+                      { setFormData({ ...formData, startDate: e.target.value }); }
                     }
                   />
                 </div>
@@ -296,7 +296,7 @@ export default function ActivitiesPage() {
                     type="date"
                     value={formData.endDate}
                     onChange={(e) =>
-                      setFormData({ ...formData, endDate: e.target.value })
+                      { setFormData({ ...formData, endDate: e.target.value }); }
                     }
                   />
                 </div>
@@ -312,10 +312,10 @@ export default function ActivitiesPage() {
                   id="category"
                   value={formData.category}
                   onChange={(e) =>
-                    setFormData({
+                    { setFormData({
                       ...formData,
                       category: e.target.value as ActivityCategory,
-                    })
+                    }); }
                   }
                   className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   required
@@ -338,7 +338,7 @@ export default function ActivitiesPage() {
                   id="note"
                   value={formData.note}
                   onChange={(e) =>
-                    setFormData({ ...formData, note: e.target.value })
+                    { setFormData({ ...formData, note: e.target.value }); }
                   }
                 />
               </div>
@@ -354,7 +354,7 @@ export default function ActivitiesPage() {
                     id="tripId"
                     value={formData.tripId}
                     onChange={(e) =>
-                      setFormData({ ...formData, tripId: e.target.value })
+                      { setFormData({ ...formData, tripId: e.target.value }); }
                     }
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
@@ -377,17 +377,17 @@ export default function ActivitiesPage() {
                     id="participantsIds"
                     value={formData.participantsIds[0] || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         participantsIds: e.target.value ? [e.target.value] : [],
-                      })
+                      }); }
                     }
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     <option value="">Select a participant</option>
                     {participants?.map((participant: Participant) => (
                       <option key={participant.id} value={participant.id}>
-                        {participant.name} {participant.surname}
+                        {participant.name}
                       </option>
                     ))}
                   </select>
@@ -395,10 +395,10 @@ export default function ActivitiesPage() {
                     id="expensesIds"
                     value={formData.expensesIds[0] || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         expensesIds: e.target.value ? [e.target.value] : [],
-                      })
+                      }); }
                     }
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
@@ -419,8 +419,7 @@ export default function ActivitiesPage() {
               </div>
             </form>
           </CardContent>
-        </Card>
-      )}
+        </Card> : null}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {activitiesData.map((activity: Activity) => (
@@ -432,14 +431,14 @@ export default function ActivitiesPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => startEdit(activity)}
+                    onClick={() => { startEdit(activity); }}
                   >
                     <Edit size={14} />
                   </Button>
                   <Button
                     size="sm"
                     variant="destructive"
-                    onClick={() => deleteMutation.mutate(activity.id)}
+                    onClick={() => { deleteMutation.mutate(activity.id); }}
                   >
                     <Trash2 size={14} />
                   </Button>
@@ -451,25 +450,15 @@ export default function ActivitiesPage() {
                 <div className="text-sm font-medium text-blue-600">
                   {enumUtils.getActivityCategoryLabel(activity.category)}
                 </div>
-                {activity.place && (
-                  <div className="text-sm text-muted-foreground">
+                {activity.place ? <div className="text-sm text-muted-foreground">
                     Place: {activity.place}
-                  </div>
-                )}
+                  </div> : null}
                 <div className="text-xs text-muted-foreground space-y-1">
-                  {activity.startDate && (
-                    <p>Start: {formatDate(activity.startDate)}</p>
-                  )}
-                  {activity.endDate && (
-                    <p>End: {formatDate(activity.endDate)}</p>
-                  )}
-                  {activity.tripId && <p>Trip ID: {activity.tripId}</p>}
-                  {activity.participantsIds && (
-                    <p>Participant ID: {activity.participantsIds}</p>
-                  )}
-                  {activity.note && (
-                    <p className="mt-2 text-sm">{activity.note}</p>
-                  )}
+                  {activity.startDate ? <p>Start: {formatDate(activity.startDate)}</p> : null}
+                  {activity.endDate ? <p>End: {formatDate(activity.endDate)}</p> : null}
+                  {activity.tripId ? <p>Trip ID: {activity.tripId}</p> : null}
+                  {activity.participantsIds ? <p>Participant ID: {activity.participantsIds}</p> : null}
+                  {activity.note ? <p className="mt-2 text-sm">{activity.note}</p> : null}
                 </div>
               </div>
             </CardContent>
@@ -488,7 +477,7 @@ export default function ActivitiesPage() {
             <p className="text-muted-foreground mb-4">
               Start tracking activities for your trips.
             </p>
-            <Button onClick={() => setIsCreating(true)}>
+            <Button onClick={() => { setIsCreating(true); }}>
               <Plus size={16} className="mr-2" />
               Add First Activity
             </Button>

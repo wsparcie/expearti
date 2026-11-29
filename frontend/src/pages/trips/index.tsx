@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   tripApi,
-  type Trip,
-  type CreateTripDto,
-  type UpdateTripDto,
+  
+  
+  
   TripCategory,
-  enumUtils,
+  enumUtils
 } from '@/lib/api'
+import type {Trip, CreateTripDto, UpdateTripDto} from '@/lib/api';
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -44,23 +45,23 @@ export default function TripsPage() {
 
   const { data: trips, isLoading } = useQuery({
     queryKey: ['trips'],
-    queryFn: () => tripApi.getAll({ include: 'participants,expenses' }),
+    queryFn: async () => tripApi.getAll({ include: 'participants,expenses' }),
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateTripDto) => tripApi.create(data),
+    mutationFn: async (data: CreateTripDto) => tripApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trips'] })
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
       setIsCreating(false)
       resetForm()
     },
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: UpdateTripDto }) =>
+    mutationFn: async ({ id, data }: { id: number; data: UpdateTripDto }) =>
       tripApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trips'] })
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
       setEditingId(null)
       resetForm()
     },
@@ -69,7 +70,7 @@ export default function TripsPage() {
   const deleteMutation = useMutation({
     mutationFn: tripApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trips'] })
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 
@@ -131,7 +132,7 @@ export default function TripsPage() {
     startDate?: string,
     endDate?: string
   ): number | null => {
-    if (!startDate || !endDate) return null
+    if (!startDate || !endDate) {return null}
     const start = new Date(startDate)
     const end = new Date(endDate)
     const diffTime = Math.abs(end.getTime() - start.getTime())
@@ -158,7 +159,7 @@ export default function TripsPage() {
           </p>
         </div>
         <Button
-          onClick={() => setIsCreating(true)}
+          onClick={() => { setIsCreating(true); }}
           disabled={isCreating || editingId !== null}
         >
           <Plus size={16} className="mr-2" />
@@ -166,8 +167,7 @@ export default function TripsPage() {
         </Button>
       </div>
 
-      {(isCreating || editingId !== null) && (
-        <Card>
+      {(isCreating || editingId !== null) ? <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               {editingId ? 'Edit Trip' : 'Create New Trip'}
@@ -186,7 +186,7 @@ export default function TripsPage() {
                   <Input
                     value={formData.title}
                     onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
+                      { setFormData({ ...formData, title: e.target.value }); }
                     }
                     placeholder="Trip name"
                     required
@@ -200,10 +200,10 @@ export default function TripsPage() {
                   <select
                     value={formData.category}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         category: e.target.value as TripCategory,
-                      })
+                      }); }
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-md"
                     required
@@ -222,7 +222,7 @@ export default function TripsPage() {
                   <Input
                     value={formData.destination}
                     onChange={(e) =>
-                      setFormData({ ...formData, destination: e.target.value })
+                      { setFormData({ ...formData, destination: e.target.value }); }
                     }
                     placeholder="Where are you going?"
                   />
@@ -237,12 +237,12 @@ export default function TripsPage() {
                     min="0"
                     value={formData.budget || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         budget: e.target.value
                           ? Number(e.target.value)
                           : undefined,
-                      })
+                      }); }
                     }
                     placeholder="0.00"
                   />
@@ -255,7 +255,7 @@ export default function TripsPage() {
                     type="date"
                     value={formData.startDate}
                     onChange={(e) =>
-                      setFormData({ ...formData, startDate: e.target.value })
+                      { setFormData({ ...formData, startDate: e.target.value }); }
                     }
                   />
                 </div>
@@ -267,7 +267,7 @@ export default function TripsPage() {
                     type="date"
                     value={formData.endDate}
                     onChange={(e) =>
-                      setFormData({ ...formData, endDate: e.target.value })
+                      { setFormData({ ...formData, endDate: e.target.value }); }
                     }
                   />
                 </div>
@@ -278,10 +278,10 @@ export default function TripsPage() {
                   <Input
                     value={formData.accommodation}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         accommodation: e.target.value,
-                      })
+                      }); }
                     }
                     placeholder="Where you'll stay"
                   />
@@ -296,12 +296,12 @@ export default function TripsPage() {
                     min="0"
                     value={formData.travelTime || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         travelTime: e.target.value
                           ? Number(e.target.value)
                           : undefined,
-                      })
+                      }); }
                     }
                     placeholder="0.0"
                   />
@@ -316,12 +316,12 @@ export default function TripsPage() {
                     min="0"
                     value={formData.travelDistance || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         travelDistance: e.target.value
                           ? Number(e.target.value)
                           : undefined,
-                      })
+                      }); }
                     }
                     placeholder="0.0"
                   />
@@ -333,9 +333,9 @@ export default function TripsPage() {
                 <textarea
                   value={formData.note}
                   onChange={(e) =>
-                    setFormData({ ...formData, note: e.target.value })
+                    { setFormData({ ...formData, note: e.target.value }); }
                   }
-                  placeholder="Additional notes about the trip..."
+                  placeholder="Additional notes (do not enter personal data)"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   rows={3}
                 />
@@ -356,8 +356,7 @@ export default function TripsPage() {
               </div>
             </form>
           </CardContent>
-        </Card>
-      )}
+        </Card> : null}
 
       {tripsData.length === 0 && !isCreating && (
         <Card>
@@ -369,7 +368,7 @@ export default function TripsPage() {
             <p className="text-gray-600 mb-4">
               Start planning your next adventure
             </p>
-            <Button onClick={() => setIsCreating(true)}>
+            <Button onClick={() => { setIsCreating(true); }}>
               <Plus className="h-4 w-4 mr-2" />
               Plan Your First Trip
             </Button>
@@ -400,14 +399,14 @@ export default function TripsPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => startEdit(trip)}
+                      onClick={() => { startEdit(trip); }}
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => deleteMutation.mutate(trip.id)}
+                      onClick={() => { deleteMutation.mutate(trip.id); }}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -416,46 +415,35 @@ export default function TripsPage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2 text-sm">
-                  {trip.destination && (
-                    <div className="flex items-center gap-2">
+                  {trip.destination ? <div className="flex items-center gap-2">
                       <MapPin className="h-4 w-4 text-gray-400" />
                       <span>{trip.destination}</span>
-                    </div>
-                  )}
-                  {trip.startDate && (
-                    <div className="flex items-center gap-2">
+                    </div> : null}
+                  {trip.startDate ? <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-gray-400" />
                       <span>
                         {formatDate(trip.startDate)}
-                        {trip.endDate && ` - ${formatDate(trip.endDate)}`}
-                        {duration && ` (${duration} days)`}
+                        {trip.endDate ? ` - ${formatDate(trip.endDate)}` : null}
+                        {duration ? ` (${duration} days)` : null}
                       </span>
-                    </div>
-                  )}
-                  {trip.participants && trip.participants.length > 0 && (
-                    <div className="flex items-center gap-2">
+                    </div> : null}
+                  {trip.participants && trip.participants.length > 0 ? <div className="flex items-center gap-2">
                       <Users className="h-4 w-4 text-gray-400" />
                       <span>{trip.participants.length} participants</span>
-                    </div>
-                  )}
-                  {(trip.budget || totalExpenses > 0) && (
-                    <div className="flex items-center gap-2">
+                    </div> : null}
+                  {(trip.budget || totalExpenses > 0) ? <div className="flex items-center gap-2">
                       <Receipt className="h-4 w-4 text-gray-400" />
                       <span>
                         {totalExpenses > 0 &&
                           `Spent: ${formatCurrency(totalExpenses)}`}
-                        {trip.budget && totalExpenses > 0 && ' / '}
-                        {trip.budget &&
-                          `Budget: ${formatCurrency(trip.budget)}`}
+                        {trip.budget && totalExpenses > 0 ? ' / ' : null}
+                        {trip.budget ? `Budget: ${formatCurrency(trip.budget)}` : null}
                       </span>
-                    </div>
-                  )}
-                  {trip.note && (
-                    <div>
+                    </div> : null}
+                  {trip.note ? <div>
                       <span className="font-medium">Notes:</span>
                       <p className="text-gray-600 mt-1">{trip.note}</p>
-                    </div>
-                  )}
+                    </div> : null}
                 </div>
                 <div className="mt-4 pt-4 border-t">
                   <Link href={`/trips/${trip.id}`}>

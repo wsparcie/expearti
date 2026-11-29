@@ -1,7 +1,6 @@
 import {
   ExpenseCategory,
   ParticipantRole,
-  ParticipantSex,
   Role,
   TripCategory,
 } from "@prisma/client";
@@ -48,32 +47,14 @@ export async function seedDatabase() {
       {
         id: 1,
         name: "Adam",
-        surname: "Nowak",
         role: ParticipantRole.PARTICIPANT,
-        email: "adam.nowak@imejl.pl",
-        phone: "123456789",
-        address: "ul. Warszawska 9, 99-999 Warszawa",
-        iban: "16000000000000000000000000",
-        isAdult: true,
-        dateOfBirth: new Date("1990-01-01"),
-        placeOfBirth: "Gdańsk",
-        sex: ParticipantSex.MALE,
         note: "uczestnik",
         isArchived: false,
       },
       {
         id: 2,
         name: "Joanna",
-        surname: "Nowak",
         role: ParticipantRole.GUIDE,
-        email: "joanna.nowak@imejl.pl",
-        phone: "987654321",
-        address: "ul. Warszawska 9, 99-999 Warszawa",
-        iban: "169999999999999999999999",
-        isAdult: true,
-        dateOfBirth: new Date("1985-05-15"),
-        placeOfBirth: "Gdańsk",
-        sex: ParticipantSex.FEMALE,
         note: "organizatorka",
         isArchived: false,
       },
@@ -139,6 +120,7 @@ export async function seedDatabase() {
     data: [
       {
         email: "adam.nowak@imejl.pl",
+        participantId: 1,
         username: "nowakowski",
         password: await hash("haslo", 10),
         role: Role.USER,

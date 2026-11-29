@@ -34,7 +34,7 @@ export function Header() {
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    return () => { document.removeEventListener('mousedown', handleClickOutside); }
   }, [])
   return (
     <nav className="border-b bg-white">
@@ -61,7 +61,14 @@ export function Header() {
             ) : isAuthenticated ? (
               <>
                 <div className="flex space-x-6">
-                  {navItems.map(({ href, label, icon: Icon }) => (
+                  {navItems
+                    .filter(
+                      (item) =>
+                        item.href !== '/planwithai' ||
+                        user?.role === 'ADMIN' ||
+                        user?.role === 'TRIPCOORD'
+                    )
+                    .map(({ href, label, icon: Icon }) => (
                     <Link
                       key={href}
                       href={href}
@@ -79,7 +86,7 @@ export function Header() {
                 </div>
                 <div className="relative" ref={dropdownRef}>
                   <button
-                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                    onClick={() => { setIsDropdownOpen(!isDropdownOpen); }}
                     className={cn(
                       'flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium transition-colors',
                       router.pathname === '/profile'
@@ -92,8 +99,7 @@ export function Header() {
                     </div>
                     <span>{user?.username}</span>
                   </button>
-                  {isDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-gray-200 z-50">
+                  {isDropdownOpen ? <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-gray-200 z-50">
                       <div className="py-1">
                         <div className="px-4 py-2 border-b border-gray-100">
                           <p className="text-sm font-medium text-gray-900">
@@ -106,7 +112,7 @@ export function Header() {
                         <Link
                           href="/profile"
                           className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                          onClick={() => setIsDropdownOpen(false)}
+                          onClick={() => { setIsDropdownOpen(false); }}
                         >
                           <Settings size={16} className="mr-2" />
                           Profile Settings
@@ -122,8 +128,7 @@ export function Header() {
                           Sign Out
                         </button>
                       </div>
-                    </div>
-                  )}
+                    </div> : null}
                 </div>
               </>
             ) : (

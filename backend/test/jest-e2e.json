@@ -6,6 +6,7 @@
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
   },
+  "setupFiles": ["<rootDir>/test/setup-e2e.ts"],
   "setupFilesAfterEnv": ["<rootDir>/test/test-setup.ts"],
   "runInBand": true,
   "detectOpenHandles": true,

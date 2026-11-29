@@ -73,19 +73,25 @@ export const useSettings = () => {
 
   const applyTheme = (theme: string) => {
     const root = document.documentElement
-    if (theme === 'dark') {
+    switch (theme) {
+    case 'dark': {
       root.classList.add('dark')
-    } else if (theme === 'light') {
+    
+    break;
+    }
+    case 'light': {
       root.classList.remove('dark')
-    } else if (theme === 'system') {
+    
+    break;
+    }
+    case 'system': {
       const prefersDark = window.matchMedia(
         '(prefers-color-scheme: dark)'
       ).matches
-      if (prefersDark) {
-        root.classList.add('dark')
-      } else {
-        root.classList.remove('dark')
-      }
+      root.classList.toggle('dark', prefersDark);
+    
+    break;
+    }
     }
   }
 
@@ -111,9 +117,9 @@ export const useSettings = () => {
   }
 
   const exportSettings = () => {
-    const dataStr = JSON.stringify(settings, null, 2)
+    const dataString = JSON.stringify(settings, null, 2)
     const dataUri =
-      'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr)
+      `data:application/json;charset=utf-8,${  encodeURIComponent(dataString)}`
     const exportFileDefaultName = `settings-${
       new Date().toISOString().split('T')[0]
     }.json`
@@ -126,7 +132,7 @@ export const useSettings = () => {
   const importSettings = async (file: File): Promise<void> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader()
-      reader.onload = async (e) => {
+      reader.addEventListener('load', async (e) => {
         try {
           const result = e.target?.result as string
           const importedSettings = JSON.parse(result)
@@ -139,7 +145,7 @@ export const useSettings = () => {
         } catch {
           reject(new Error('Failed to import settings: Invalid file format'))
         }
-      }
+      })
       reader.onerror = () => {
         reject(new Error('Failed to read file'))
       }

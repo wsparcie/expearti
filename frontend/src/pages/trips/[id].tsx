@@ -4,10 +4,10 @@ import {
   tripApi,
   participantApi,
   expenseApi,
-  type Trip,
-  type Participant,
-  type Expense,
+  summaryApi,
+  invitationApi,
 } from '@/lib/api'
+import type { Participant, Expense} from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +25,8 @@ import { formatDate, formatCurrency } from '@/lib/utils'
 import { useState } from 'react'
 
 export default function TripDetailPage() {
+  const [inviteLink, setInviteLink] = useState<string | null>(null)
+  const [inviteError, setInviteError] = useState(false)
   const router = useRouter()
   const { id } = router.query
   const queryClient = useQueryClient()
@@ -40,32 +42,38 @@ export default function TripDetailPage() {
     error: tripError,
   } = useQuery({
     queryKey: ['trip', id],
-    queryFn: () => tripApi.getById(Number(id)),
-    enabled: !!id,
+    queryFn: async () => tripApi.getById(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: participants, isLoading: participantsLoading } = useQuery({
     queryKey: ['trip-participants', id],
-    queryFn: () => participantApi.getByTrip(Number(id)),
-    enabled: !!id,
+    queryFn: async () => participantApi.getByTrip(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: expenses, isLoading: expensesLoading } = useQuery({
     queryKey: ['trip-expenses', id],
-    queryFn: () => expenseApi.getByTrip(Number(id)),
-    enabled: !!id,
+    queryFn: async () => expenseApi.getByTrip(Number(id)),
+    enabled: Boolean(id),
+  })
+
+  const { data: summary } = useQuery({
+    queryKey: ['trip-summary', id],
+    queryFn: async () => summaryApi.get(Number(id)),
+    enabled: Boolean(id),
   })
 
   const { data: allParticipants, isLoading: allParticipantsLoading } = useQuery(
     {
       queryKey: ['participants'],
-      queryFn: () => participantApi.getAll(),
+      queryFn: async () => participantApi.getAll(),
       enabled: showAddParticipant,
     }
   )
 
   const addParticipantMutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       tripId,
       participantId,
     }: {
@@ -73,13 +81,13 @@ export default function TripDetailPage() {
       participantId: number
     }) => tripApi.addParticipant(tripId, participantId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
       setShowAddParticipant(false)
     },
   })
 
   const removeParticipantMutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       tripId,
       participantId,
     }: {
@@ -87,7 +95,7 @@ export default function TripDetailPage() {
       participantId: number
     }) => tripApi.removeParticipant(tripId, participantId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
+      void queryClient.invalidateQueries({ queryKey: ['trip-participants', id] })
       setParticipantToRemove(null)
     },
   })
@@ -111,7 +119,7 @@ export default function TripDetailPage() {
           <p className="text-gray-600 mb-4">
             The trip you&apos;re looking for doesn&apos;t exist.
           </p>
-          <Button onClick={() => router.push('/')}>Go Back Home</Button>
+          <Button onClick={async () => router.push('/')}>Go Back Home</Button>
         </div>
       </div>
     )
@@ -136,7 +144,7 @@ export default function TripDetailPage() {
         <div className="flex items-center gap-4 mb-8">
           <Button
             variant="outline"
-            onClick={() => router.back()}
+            onClick={() => { router.back(); }}
             className="rounded-full"
           >
             <ArrowLeft size={16} />
@@ -149,9 +157,7 @@ export default function TripDetailPage() {
               {formatDate(trip.data.startDate)} -{' '}
               {formatDate(trip.data.endDate)}
             </p>
-            {trip.data.description && (
-              <p className="text-gray-600 mt-2">{trip.data.description}</p>
-            )}
+            {trip.data.description ? <p className="text-gray-600 mt-2">{trip.data.description}</p> : null}
           </div>
         </div>
 
@@ -208,15 +214,14 @@ export default function TripDetailPage() {
               </CardTitle>
               <Button
                 size="sm"
-                onClick={() => setShowAddParticipant(!showAddParticipant)}
+                onClick={() => { setShowAddParticipant(!showAddParticipant); }}
                 className="rounded-md"
               >
                 <Plus size={16} />
               </Button>
             </CardHeader>
             <CardContent>
-              {showAddParticipant && (
-                <div className="mb-4 p-4 border border-gray-200 rounded-lg bg-gray-50">
+              {showAddParticipant ? <div className="mb-4 p-4 border border-gray-200 rounded-lg bg-gray-50">
                   <h4 className="font-medium mb-3 text-gray-900">
                     Add Participant
                   </h4>
@@ -241,10 +246,10 @@ export default function TripDetailPage() {
                           <Button
                             size="sm"
                             onClick={() =>
-                              addParticipantMutation.mutate({
+                              { addParticipantMutation.mutate({
                                 tripId: Number(id),
                                 participantId: participant.id,
-                              })
+                              }); }
                             }
                             disabled={addParticipantMutation.isPending}
                             className="rounded-md"
@@ -259,8 +264,7 @@ export default function TripDetailPage() {
                       ))}
                     </div>
                   )}
-                </div>
-              )}
+                </div> : null}
 
               {participants?.data?.length === 0 ? (
                 <div className="text-center py-6">
@@ -270,7 +274,7 @@ export default function TripDetailPage() {
                     variant="outline"
                     size="sm"
                     className="mt-2 rounded-md"
-                    onClick={() => setShowAddParticipant(true)}
+                    onClick={() => { setShowAddParticipant(true); }}
                   >
                     Add Participants
                   </Button>
@@ -287,7 +291,7 @@ export default function TripDetailPage() {
                           {participant.name}
                         </h4>
                         <p className="text-sm text-gray-600">
-                          {participant.email}
+                          {participant.role}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -303,7 +307,7 @@ export default function TripDetailPage() {
                         <Button
                           size="sm"
                           variant="destructive"
-                          onClick={() => setParticipantToRemove(participant.id)}
+                          onClick={() => { setParticipantToRemove(participant.id); }}
                           className="rounded-md"
                         >
                           <Trash2 size={14} />
@@ -313,6 +317,36 @@ export default function TripDetailPage() {
                   ))}
                 </div>
               )}
+              <div className="mt-4 border-t pt-4 space-y-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-md"
+                  onClick={() => {
+                    setInviteError(false)
+                    invitationApi
+                      .create(Number(id))
+                      .then((result) => { setInviteLink(result.link); })
+                      .catch(() => { setInviteError(true); })
+                  }}
+                >
+                  Create invite link
+                </Button>
+                {inviteLink ? (
+                  <input
+                    readOnly
+                    value={inviteLink}
+                    onFocus={(e) => { e.target.select(); }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                  />
+                ) : null}
+                {inviteError ? (
+                  <p className="text-sm text-red-600">Could not create the invite link.</p>
+                ) : null}
+                <p className="text-xs text-gray-500">
+                  Share the link yourself. It expires in 7 days and no email address is stored.
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -358,22 +392,82 @@ export default function TripDetailPage() {
                           {formatCurrency(expense.amount)}
                         </span>
                       </div>
-                      {expense.note && (
-                        <p className="text-sm text-gray-600 mt-1">
+                      {expense.note ? <p className="text-sm text-gray-600 mt-1">
                           {expense.note}
-                        </p>
-                      )}
+                        </p> : null}
                     </div>
                   ))}
                 </div>
               )}
             </CardContent>
           </Card>
+
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <DollarSign size={20} className="text-indigo-500" />
+                Settlement
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {summary ? (
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-sm text-gray-500 mb-2">
+                      Total: {formatCurrency(summary.totalExpenses)} PLN
+                    </p>
+                    {summary.participantExpenses.map((person) => (
+                      <div
+                        key={person.participantId}
+                        className="flex justify-between text-sm py-1"
+                      >
+                        <span className="text-gray-700">
+                          {person.name}
+                        </span>
+                        <span className="font-medium text-gray-900">
+                          {formatCurrency(person.totalSpent)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="border-t pt-3">
+                    <p className="text-sm font-medium text-gray-700 mb-2">
+                      Who pays whom
+                    </p>
+                    {summary.paymentSummary.length === 0 ? (
+                      <p className="text-sm text-gray-500">All settled up.</p>
+                    ) : (
+                      summary.paymentSummary.map((payment, index) => (
+                        <div
+                          key={index}
+                          className="flex justify-between text-sm py-1"
+                        >
+                          <span className="text-gray-700">
+                            {payment.from} → {payment.to}
+                          </span>
+                          <span className="font-medium text-gray-900">
+                            {formatCurrency(payment.amount)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <a
+                    href={summaryApi.exportUrl(Number(id))}
+                    className="inline-block text-sm font-medium text-indigo-600 hover:text-indigo-500"
+                  >
+                    Download CSV
+                  </a>
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500">Loading settlement…</p>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
 
-      {participantToRemove && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      {participantToRemove ? <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <h3 className="text-lg font-semibold text-gray-900 mb-2">
               Remove Participant
@@ -384,7 +478,7 @@ export default function TripDetailPage() {
             <div className="flex justify-end gap-3">
               <Button
                 variant="outline"
-                onClick={() => setParticipantToRemove(null)}
+                onClick={() => { setParticipantToRemove(null); }}
                 className="rounded-md"
               >
                 Cancel
@@ -392,10 +486,10 @@ export default function TripDetailPage() {
               <Button
                 variant="destructive"
                 onClick={() =>
-                  removeParticipantMutation.mutate({
+                  { removeParticipantMutation.mutate({
                     tripId: Number(id),
                     participantId: participantToRemove,
-                  })
+                  }); }
                 }
                 disabled={removeParticipantMutation.isPending}
                 className="rounded-md"
@@ -411,8 +505,7 @@ export default function TripDetailPage() {
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        </div> : null}
     </div>
   )
 }

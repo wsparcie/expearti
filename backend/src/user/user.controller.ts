@@ -1,4 +1,4 @@
-import { Role, User } from "@prisma/client";
+import { Role } from "@prisma/client";
 
 import {
   Body,
@@ -7,6 +7,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   Patch,
   Request,
@@ -23,6 +24,7 @@ import {
 import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
 import { RoleGuard } from "../auth/roles/role.guard";
+import { UpdateNotificationSettingsDto } from "./dto/update-notification-settings.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { UserMetadata } from "./dto/user-metadata.dto";
 import { UserService } from "./user.service";
@@ -32,13 +34,78 @@ import { UserService } from "./user.service";
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  @Get("me")
+  @ApiOperation({ summary: "Get the currently authenticated user" })
+  @ApiResponse({
+    status: 200,
+    description: "Current user retrieved successfully",
+  })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async findMe(
+    @Request() request: { user: UserMetadata },
+  ): Promise<UserMetadata> {
+    return this.userService.findOneMetadata(request.user.email);
+  }
+
+  @Get("me/export")
+  @ApiOperation({ summary: "Export the current user's data as JSON" })
+  @ApiResponse({
+    status: 200,
+    description: "Personal data export for the current user",
+  })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async exportMe(@Request() request: { user: UserMetadata }) {
+    return this.userService.exportMyData(request.user.email);
+  }
+
+  @Delete("me")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Delete the current user's account" })
+  @ApiResponse({
+    status: 200,
+    description: "Account deleted; shared trips keep an anonymised participant",
+  })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async deleteMe(
+    @Request() request: { user: UserMetadata },
+  ): Promise<{ message: string }> {
+    await this.userService.deleteMyAccount(request.user.email);
+    return { message: "Account deleted" };
+  }
+
+  @Get("me/notifications")
+  @ApiOperation({ summary: "Get the current user's notification settings" })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async getNotifications(@Request() request: { user: UserMetadata }) {
+    return this.userService.getNotificationSettings(request.user.email);
+  }
+
+  @Patch("me/notifications")
+  @ApiOperation({ summary: "Update the current user's notification settings" })
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth("access-token")
+  async updateNotifications(
+    @Request() request: { user: UserMetadata },
+    @Body() dto: UpdateNotificationSettingsDto,
+  ) {
+    return this.userService.updateNotificationSettings(
+      request.user.email,
+      dto,
+    );
+  }
+
   @Get()
   @ApiOperation({ summary: "Get all users" })
   @ApiResponse({
     status: 200,
     description: "List of users retrieved successfully",
   })
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.TRIPCOORD)
   @ApiBearerAuth("access-token")
   async findAll(): Promise<UserMetadata[]> {
     return this.userService.findAll();
@@ -57,8 +124,19 @@ export class UserController {
     status: 404,
     description: "User not found",
   })
-  async findOne(@Param("email") email: string): Promise<User | null> {
-    return this.userService.findOne(email);
+  async findOne(
+    @Param("email") email: string,
+    @Request() request: { user: UserMetadata },
+  ): Promise<UserMetadata> {
+    const isSelf = request.user.email === email;
+    if (!isSelf && request.user.role !== Role.ADMIN) {
+      throw new NotFoundException("User not found");
+    }
+    try {
+      return await this.userService.findOneMetadata(email);
+    } catch {
+      throw new NotFoundException("User not found");
+    }
   }
 
   @Patch(":email")

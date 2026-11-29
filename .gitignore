@@ -56,6 +56,7 @@ devops/**/*.jks
 devops/**/secrets/
 devops/**/*secret*.yaml
 devops/**/*credentials*.yaml
+!devops/kubernetes/database/postgresql-secret.example.yaml
 *.kubeconfig
 .kube/config
 

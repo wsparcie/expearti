@@ -12,6 +12,7 @@ import {
   Patch,
   Post,
   Query,
+  Request,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -26,6 +27,7 @@ import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
 import { RoleGuard } from "../auth/roles/role.guard";
 import { QueryParser } from "../parsers/parser";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateTripDto } from "./dto/create-trip.dto";
 import { TripResponseDto } from "./dto/trip-response.dto";
 import { UpdateTripDto } from "./dto/update-trip.dto";
@@ -57,10 +59,13 @@ export class TripController {
     type: TripResponseDto,
   })
   @UseGuards(AuthGuard, RoleGuard)
-  @Roles(Role.ADMIN, Role.TRIPCOORD)
+  @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
-  async create(@Body() createTripDto: CreateTripDto) {
-    return this.tripService.create(createTripDto);
+  async create(
+    @Request() request: { user: UserMetadata },
+    @Body() createTripDto: CreateTripDto,
+  ) {
+    return this.tripService.create(createTripDto, request.user);
   }
 
   @Get()
@@ -86,7 +91,9 @@ export class TripController {
     required: false,
     description: "Include related data [participants, expenses]",
   })
+  @ApiBearerAuth("access-token")
   async findAll(
+    @Request() request: { user: UserMetadata },
     @Query("skip") skip?: string,
     @Query("take") take?: string,
     @Query("orderBy") orderBy?: string,
@@ -98,12 +105,15 @@ export class TripController {
       orderBy: parsedOrderBy,
     } = QueryParser.parseQueryParameters({ skip, take, orderBy });
     const includeOptions = this.parseIncludeOptions(include);
-    return this.tripService.findAll({
-      skip: parsedSkip,
-      take: parsedTake,
-      orderBy: parsedOrderBy,
-      include: includeOptions,
-    });
+    return this.tripService.findAll(
+      {
+        skip: parsedSkip,
+        take: parsedTake,
+        orderBy: parsedOrderBy,
+        include: includeOptions,
+      },
+      request.user,
+    );
   }
 
   @Get(":id")
@@ -121,8 +131,12 @@ export class TripController {
     status: 404,
     description: "Trip not found",
   })
-  async findOne(@Param("id", ParseIntPipe) id: number) {
-    return this.tripService.findOne(id);
+  @ApiBearerAuth("access-token")
+  async findOne(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.tripService.findOne(id, request.user);
   }
 
   @Patch(":id")
@@ -141,13 +155,14 @@ export class TripController {
     description: "Trip not found",
   })
   @UseGuards(AuthGuard, RoleGuard)
-  @Roles(Role.ADMIN, Role.TRIPCOORD)
+  @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
   async update(
+    @Request() request: { user: UserMetadata },
     @Param("id", ParseIntPipe) id: number,
     @Body() updateTripDto: UpdateTripDto,
   ) {
-    return this.tripService.update(id, updateTripDto);
+    return this.tripService.update(id, request.user, updateTripDto);
   }
 
   @Delete(":id")
@@ -165,9 +180,12 @@ export class TripController {
     description: "Trip not found",
   })
   @UseGuards(AuthGuard, RoleGuard)
-  @Roles(Role.ADMIN, Role.TRIPCOORD)
+  @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
-  async remove(@Param("id", ParseIntPipe) id: number) {
-    return this.tripService.remove(id);
+  async remove(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+  ) {
+    return this.tripService.remove(id, request.user);
   }
 }

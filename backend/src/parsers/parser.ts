@@ -10,13 +10,23 @@ export interface ParsedQueryParameters {
   orderBy?: Record<string, string>;
 }
 
+export const DEFAULT_PAGE_SIZE = 100;
+export const MAX_PAGE_SIZE = 100;
+
 export const QueryParser = {
   parseIntParam(value: string | undefined): number | undefined {
     if (value == null) {
       return undefined;
     }
     const parsed = Number.parseInt(value, 10);
-    return parsed;
+    return Number.isNaN(parsed) ? undefined : parsed;
+  },
+
+  clampPageSize(take: number | undefined): number {
+    if (take === undefined) {
+      return DEFAULT_PAGE_SIZE;
+    }
+    return Math.min(Math.max(take, 1), MAX_PAGE_SIZE);
   },
 
   parseOrderBy(
@@ -25,16 +35,17 @@ export const QueryParser = {
     if (orderBy !== undefined) {
       const [field, direction] = orderBy.split(":");
       return {
-        [field]: direction.toLowerCase() || "asc",
+        [field]: direction?.toLowerCase() || "asc",
       };
     }
   },
 
   parseQueryParameters(parameters: QueryParameters): ParsedQueryParameters {
     const parser = QueryParser;
+    const skip = parser.parseIntParam(parameters.skip);
     return {
-      skip: parser.parseIntParam(parameters.skip),
-      take: parser.parseIntParam(parameters.take),
+      skip: skip !== undefined ? Math.max(skip, 0) : 0,
+      take: parser.clampPageSize(parser.parseIntParam(parameters.take)),
       orderBy: parser.parseOrderBy(parameters.orderBy),
     };
   },

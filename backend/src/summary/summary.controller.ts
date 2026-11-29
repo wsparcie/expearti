@@ -3,11 +3,14 @@ import { Role } from "@prisma/client";
 import {
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   ParseIntPipe,
   Post,
+  Request,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -17,15 +20,22 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import type { Response } from "express";
 
 import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
 import { RoleGuard } from "../auth/roles/role.guard";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import {
   TripCloseResponseDto,
   TripSummaryResponseDto,
 } from "./dto/summary-response.dto";
 import { SummaryService } from "./summary.service";
+
+function csvCell(value: string | number): string {
+  const text = String(value);
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
 
 @ApiTags("summary")
 @Controller("summary")
@@ -56,9 +66,63 @@ export class SummaryController {
   @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
   @ApiBearerAuth("access-token")
   async getTripSummary(
+    @Request() request: { user: UserMetadata },
     @Param("id", ParseIntPipe) id: number,
   ): Promise<TripSummaryResponseDto> {
-    return this.summaryService.calculateSummary(id);
+    return this.summaryService.calculateSummary(id, request.user);
+  }
+
+  @Get("trip/:id/export")
+  @Header("Content-Type", "text/csv; charset=utf-8")
+  @ApiOperation({
+    summary: "Export trip settlement as CSV",
+    description: "Download per-person totals and who-pays-whom as CSV",
+  })
+  @ApiParam({ name: "id", type: "number", description: "Trip ID" })
+  @UseGuards(AuthGuard, RoleGuard)
+  @Roles(Role.ADMIN, Role.TRIPCOORD, Role.USER)
+  @ApiBearerAuth("access-token")
+  async exportTripSummary(
+    @Request() request: { user: UserMetadata },
+    @Param("id", ParseIntPipe) id: number,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<string> {
+    const summary = await this.summaryService.calculateSummary(
+      id,
+      request.user,
+    );
+    response.setHeader(
+      "Content-Disposition",
+      `attachment; filename="trip-${id.toString()}-settlement.csv"`,
+    );
+
+    const lines: string[] = [];
+    lines.push("Per person");
+    lines.push("Participant,Total spent,Expenses");
+    for (const person of summary.participantExpenses) {
+      lines.push(
+        [
+          csvCell(person.name),
+          csvCell(person.totalSpent.toFixed(2)),
+          csvCell(person.expenseCount),
+        ].join(","),
+      );
+    }
+    lines.push("");
+    lines.push("Settlement (who pays whom)");
+    lines.push("From,To,Amount");
+    for (const payment of summary.paymentSummary) {
+      lines.push(
+        [
+          csvCell(payment.from),
+          csvCell(payment.to),
+          csvCell(payment.amount.toFixed(2)),
+        ].join(","),
+      );
+    }
+    lines.push("");
+    lines.push(`Total expenses,${csvCell(summary.totalExpenses.toFixed(2))}`);
+    return lines.join("\r\n");
   }
 
   @Post("trip/:id/close")
@@ -85,8 +149,9 @@ export class SummaryController {
   @Roles(Role.ADMIN, Role.TRIPCOORD)
   @ApiBearerAuth("access-token")
   async closeTrip(
+    @Request() request: { user: UserMetadata },
     @Param("id", ParseIntPipe) id: number,
   ): Promise<TripCloseResponseDto> {
-    return this.summaryService.closeTripWithEmail(id);
+    return this.summaryService.closeTripWithEmail(id, request.user);
   }
 }

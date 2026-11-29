@@ -1,8 +1,4 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
   provider = "prisma-client-js"
@@ -46,12 +42,6 @@ enum ParticipantRole {
   OTHER
 }
 
-enum ParticipantSex {
-  FEMALE
-  MALE
-  OTHER
-}
-
 enum ActivityCategory {
   SIGHTSEEING
   LEISURE
@@ -69,6 +59,18 @@ enum Role {
   TRIPCOORD
   GUEST
   OTHER
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
 }
 
 model Activity {
@@ -97,6 +99,8 @@ model Expense {
   quantity      Int?            @default(1)
   currency      String          @default("PLN") @db.VarChar(3)
   amount        Decimal?        @db.Decimal(10, 2)
+  amountPLN     Decimal?        @db.Decimal(10, 2)
+  exchangeRate  Decimal?        @db.Decimal(10, 6)
   budgetLeft    Decimal?        @db.Decimal(10, 2)
   category      ExpenseCategory
   note          String?         @db.Text
@@ -133,26 +137,37 @@ model Trip {
   updatedAt      DateTime     @default(now()) @db.Timestamptz
   isArchived     Boolean      @default(false)
 
-  expenses     Expense[]
-  payments     Payment[]
-  participants Participant[] @relation("TripParticipants")
-  activities   Activity[]
+  expenses       Expense[]
+  payments       Payment[]
+  participants   Participant[] @relation("TripParticipants")
+  activities     Activity[]
+  invitations    TripInvitation[]
+  notes          Note[]
+  calendarEvents CalendarEvent[]
+}
+
+model TripInvitation {
+  id        String           @id @default(cuid())
+  tokenHash String           @unique @db.VarChar(64)
+  role      ParticipantRole  @default(PARTICIPANT)
+  status    InvitationStatus @default(PENDING)
+  invitedBy String?          @db.VarChar(200)
+  expiresAt DateTime         @db.Timestamptz
+  acceptedAt DateTime?       @db.Timestamptz
+  createdAt DateTime         @default(now()) @db.Timestamptz
+
+  tripId Int
+  trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tripId])
 }
 
 model Participant {
   id           Int             @id @default(autoincrement())
   name         String          @db.VarChar(100)
-  surname      String          @db.VarChar(100)
-  email        String?         @unique @db.VarChar(200)
-  phone        String?         @db.VarChar(25)
-  address      String?         @db.Text
-  iban         String?         @db.VarChar(50)
-  isAdult      Boolean         @default(true)
-  dateOfBirth  DateTime?       @db.Date
-  placeOfBirth String?         @db.Text
-  sex          ParticipantSex
   role         ParticipantRole
   note         String?         @db.Text
+  createdBy    String?         @db.VarChar(200)
   createdAt    DateTime        @default(now()) @db.Timestamptz
   updatedAt    DateTime        @default(now()) @db.Timestamptz
   isArchived   Boolean         @default(false)
@@ -162,6 +177,8 @@ model Participant {
   trips      Trip[]     @relation("TripParticipants")
   activities Activity[] @relation("ActivityParticipants")
   user       User[]
+
+  @@index([createdBy])
 }
 
 model User {
@@ -174,11 +191,34 @@ model User {
   createdAt  DateTime @default(now()) @db.Timestamptz
   updatedAt  DateTime @default(now()) @db.Timestamptz
   isArchived Boolean  @default(false)
+  emailVerified Boolean @default(false)
 
-  participantId String?
-  participant   Participant? @relation(fields: [participantId], references: [email], onDelete: Cascade, onUpdate: Cascade)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime? @db.Timestamptz
+
+  notifyNewExpenses Boolean @default(true)
+  notifySettlement  Boolean @default(true)
+  notifyInvitations Boolean @default(true)
+
+  participantId Int?
+  participant   Participant? @relation(fields: [participantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  authTokens    AuthToken[]
 
   @@index([participantId])
+}
+
+model AuthToken {
+  id        String        @id @default(cuid())
+  type      AuthTokenType
+  tokenHash String        @unique @db.VarChar(64)
+  expiresAt DateTime      @db.Timestamptz
+  usedAt    DateTime?     @db.Timestamptz
+  createdAt DateTime      @default(now()) @db.Timestamptz
+
+  userId String @db.VarChar(200)
+  user   User   @relation(fields: [userId], references: [email], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId])
 }
 
 model Currency {
@@ -235,8 +275,15 @@ model Note {
   id        Int      @id @default(autoincrement())
   title     String   @db.VarChar(255)
   content   String   @db.Text
+  createdBy String?  @db.VarChar(200)
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @default(now()) @db.Timestamptz
+
+  tripId Int?
+  trip   Trip? @relation(fields: [tripId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tripId])
+  @@index([createdBy])
 }
 
 model News {
@@ -254,8 +301,15 @@ model CalendarEvent {
   description String?  @db.Text
   startDate   DateTime @db.Timestamptz
   endDate     DateTime @db.Timestamptz
+  createdBy   String?  @db.VarChar(200)
   createdAt   DateTime @default(now()) @db.Timestamptz
   updatedAt   DateTime @default(now()) @db.Timestamptz
+
+  tripId Int?
+  trip   Trip? @relation(fields: [tripId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tripId])
+  @@index([createdBy])
 }
 
 model MapLocation {

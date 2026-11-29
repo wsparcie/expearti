@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 
 import { AuthService } from "../auth/auth.service";
+import { OwnershipService } from "../auth/ownership.service";
 import { RoleGuard } from "../auth/roles/role.guard";
 import { DatabaseModule } from "../database/database.module";
 import { UserModule } from "../user/user.module";
@@ -9,7 +10,7 @@ import { ActivityService } from "./activity.service";
 
 @Module({
   controllers: [ActivityController],
-  providers: [ActivityService, AuthService, RoleGuard],
+  providers: [ActivityService, OwnershipService, AuthService, RoleGuard],
   imports: [DatabaseModule, UserModule],
 })
 export class ActivityModule {}

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { useAuth } from '../../components/contexts/AuthContext'
+import { ErrorBanner, LoadingState } from '../../components/ui/states'
 import {
   Eye,
   EyeOff,
@@ -9,7 +10,7 @@ import {
   Lock,
   User,
   FileText,
-  AlertCircle,
+  CheckCircle,
 } from 'lucide-react'
 
 export default function Register() {
@@ -24,21 +25,22 @@ export default function Register() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [registered, setRegistered] = useState(false)
 
   const { register, isAuthenticated, loading } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      router.push('/dashboard')
+      void router.push('/dashboard')
     }
   }, [isAuthenticated, loading, router])
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    setFormData((prev) => ({
-      ...prev,
+    setFormData((previous) => ({
+      ...previous,
       [e.target.name]: e.target.value,
     }))
   }
@@ -66,6 +68,7 @@ export default function Register() {
         formData.password,
         formData.note || undefined
       )
+      setRegistered(true)
     } catch {
       setIsLoading(false)
     }
@@ -74,13 +77,39 @@ export default function Register() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <LoadingState />
       </div>
     )
   }
 
   if (isAuthenticated) {
     return null
+  }
+
+  if (registered) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 py-12">
+        <div className="max-w-md w-full p-8">
+          <div className="bg-white rounded-2xl shadow-xl p-8 text-center space-y-4">
+            <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
+            <h2 className="text-2xl font-bold text-gray-900">Check your email</h2>
+            <p className="text-sm text-gray-600">
+              We sent a verification link to{' '}
+              <span className="font-medium">{formData.email}</span>. Confirm
+              your address to activate your account, then sign in.
+            </p>
+            <div className="pt-2">
+              <Link
+                href="/auth/login"
+                className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
+              >
+                Go to sign in
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -97,12 +126,9 @@ export default function Register() {
             </p>
           </div>
 
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center space-x-2 text-red-700">
-              <AlertCircle size={20} />
-              <span className="text-sm">{error}</span>
-            </div>
-          )}
+          {error ? <div className="mb-6">
+              <ErrorBanner>{error}</ErrorBanner>
+            </div> : null}
 
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
@@ -179,8 +205,10 @@ export default function Register() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => { setShowPassword(!showPassword); }}
                 >
                   {showPassword ? (
                     <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
@@ -215,8 +243,12 @@ export default function Register() {
                 />
                 <button
                   type="button"
+                  aria-label={
+                    showConfirmPassword ? 'Hide password' : 'Show password'
+                  }
+                  aria-pressed={showConfirmPassword}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  onClick={() => { setShowConfirmPassword(!showConfirmPassword); }}
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
@@ -265,6 +297,18 @@ export default function Register() {
               )}
             </button>
           </form>
+
+          <p className="mt-4 text-center text-xs text-gray-500">
+            By creating an account you accept the{' '}
+            <Link href="/terms" className="underline">
+              Terms
+            </Link>{' '}
+            and the{' '}
+            <Link href="/privacy" className="underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">

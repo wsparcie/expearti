@@ -1,29 +1,84 @@
-import { Injectable } from '@nestjs/common';
-import { DatabaseService } from '../database/database.service';
-import { CreateNoteDto } from './dto/create-note.dto';
-import { UpdateNoteDto } from './dto/update-note.dto';
+import { Prisma, Role } from "@prisma/client";
+
+import { Injectable, NotFoundException } from "@nestjs/common";
+
+import { OwnershipService } from "../auth/ownership.service";
+import { DatabaseService } from "../database/database.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
+import { CreateNoteDto } from "./dto/create-note.dto";
+import { UpdateNoteDto } from "./dto/update-note.dto";
 
 @Injectable()
 export class NoteService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private ownership: OwnershipService,
+  ) {}
 
-  async create(createDto: CreateNoteDto) {
-    return this.database.note.create({ data: createDto as any });
+  private isPrivileged(user: UserMetadata): boolean {
+    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
   }
 
-  async findAll() {
-    return this.database.note.findMany();
+  private accessibleWhere(user: UserMetadata): Prisma.NoteWhereInput {
+    if (this.isPrivileged(user)) {
+      return {};
+    }
+    return {
+      OR: [
+        { createdBy: user.email },
+        { trip: { participants: { some: { user: { some: { email: user.email } } } } } },
+      ],
+    };
   }
 
-  async findOne(id: number) {
-    return this.database.note.findUnique({ where: { id } });
+  async create(createDto: CreateNoteDto, user: UserMetadata) {
+    if (createDto.tripId !== undefined) {
+      await this.ownership.assertTripMember(user, createDto.tripId);
+    }
+    return this.database.note.create({
+      data: {
+        title: createDto.title,
+        content: createDto.content,
+        tripId: createDto.tripId,
+        createdBy: user.email,
+      },
+    });
   }
 
-  async update(id: number, updateDto: UpdateNoteDto) {
-    return this.database.note.update({ where: { id }, data: updateDto as any });
+  async findAll(user: UserMetadata) {
+    return this.database.note.findMany({
+      where: this.accessibleWhere(user),
+      orderBy: { createdAt: "desc" },
+    });
   }
 
-  async remove(id: number) {
+  async findOne(id: number, user: UserMetadata) {
+    const note = await this.database.note.findFirst({
+      where: { id, ...this.accessibleWhere(user) },
+    });
+    if (note === null) {
+      throw new NotFoundException(`Note with ID ${id.toString()} not found`);
+    }
+    return note;
+  }
+
+  async update(id: number, updateDto: UpdateNoteDto, user: UserMetadata) {
+    await this.findOne(id, user);
+    if (updateDto.tripId !== undefined) {
+      await this.ownership.assertTripMember(user, updateDto.tripId);
+    }
+    return this.database.note.update({
+      where: { id },
+      data: {
+        title: updateDto.title,
+        content: updateDto.content,
+        tripId: updateDto.tripId,
+      },
+    });
+  }
+
+  async remove(id: number, user: UserMetadata) {
+    await this.findOne(id, user);
     return this.database.note.delete({ where: { id } });
   }
 }

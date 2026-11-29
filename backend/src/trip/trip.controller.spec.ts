@@ -1,4 +1,4 @@
-import { TripCategory } from "@prisma/client";
+import { Role, TripCategory } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 
 import { Reflector } from "@nestjs/core";
@@ -7,6 +7,7 @@ import type { TestingModule } from "@nestjs/testing";
 
 import { AuthGuard } from "../auth/auth.guard";
 import { RoleGuard } from "../auth/roles/role.guard";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import type { CreateTripDto } from "./dto/create-trip.dto";
 import type { UpdateTripDto } from "./dto/update-trip.dto";
 import { TripController } from "./trip.controller";
@@ -26,6 +27,18 @@ const mockAuthGuard = {
 
 const mockRoleGuard = {
   canActivate: jest.fn(() => true),
+};
+
+const request = {
+  user: {
+    email: "admin@imejl.pl",
+    username: "admin",
+    role: Role.ADMIN,
+    note: null,
+    updatedAt: new Date(),
+    createdAt: new Date(),
+    isArchived: false,
+  } satisfies UserMetadata,
 };
 
 describe("TripController", () => {
@@ -82,8 +95,11 @@ describe("TripController", () => {
       };
       const mockResult = { id: 1, title: "Wakacje letnie" };
       mockTripService.create.mockResolvedValue(mockResult);
-      const result = await controller.create(createTripDto);
-      expect(mockTripService.create).toHaveBeenCalledWith(createTripDto);
+      const result = await controller.create(request, createTripDto);
+      expect(mockTripService.create).toHaveBeenCalledWith(
+        createTripDto,
+        request.user,
+      );
       expect(result).toBe(mockResult);
     });
   });
@@ -92,13 +108,16 @@ describe("TripController", () => {
     it("should call service findAll method", async () => {
       const mockResult = [{ id: 1, title: "Wakacje letnie" }];
       mockTripService.findAll.mockResolvedValue(mockResult);
-      const result = await controller.findAll();
-      expect(mockTripService.findAll).toHaveBeenCalledWith({
-        skip: undefined,
-        take: undefined,
-        orderBy: undefined,
-        include: undefined,
-      });
+      const result = await controller.findAll(request);
+      expect(mockTripService.findAll).toHaveBeenCalledWith(
+        {
+          skip: 0,
+          take: 100,
+          orderBy: undefined,
+          include: undefined,
+        },
+        request.user,
+      );
       expect(result).toBe(mockResult);
     });
   });
@@ -107,8 +126,8 @@ describe("TripController", () => {
     it("should call service findOne method", async () => {
       const mockResult = { id: 1, title: "Wakacje letnie" };
       mockTripService.findOne.mockResolvedValue(mockResult);
-      const result = await controller.findOne(1);
-      expect(mockTripService.findOne).toHaveBeenCalledWith(1);
+      const result = await controller.findOne(request, 1);
+      expect(mockTripService.findOne).toHaveBeenCalledWith(1, request.user);
       expect(result).toBe(mockResult);
     });
   });
@@ -117,13 +136,15 @@ describe("TripController", () => {
     it("should call service update method", async () => {
       const updateTripDto: UpdateTripDto = {
         title: "Zaktualizowane wakacje letnie",
-        updatedAt: new Date().toISOString(),
-        isArchived: false,
       };
       const mockResult = { id: 1, title: "Zaktualizowane wakacje letnie" };
       mockTripService.update.mockResolvedValue(mockResult);
-      const result = await controller.update(1, updateTripDto);
-      expect(mockTripService.update).toHaveBeenCalledWith(1, updateTripDto);
+      const result = await controller.update(request, 1, updateTripDto);
+      expect(mockTripService.update).toHaveBeenCalledWith(
+        1,
+        request.user,
+        updateTripDto,
+      );
       expect(result).toBe(mockResult);
     });
   });
@@ -132,8 +153,8 @@ describe("TripController", () => {
     it("should call service remove method", async () => {
       const mockResult = { id: 1, title: "Wakacje letnie" };
       mockTripService.remove.mockResolvedValue(mockResult);
-      const result = await controller.remove(1);
-      expect(mockTripService.remove).toHaveBeenCalledWith(1);
+      const result = await controller.remove(request, 1);
+      expect(mockTripService.remove).toHaveBeenCalledWith(1, request.user);
       expect(result).toBe(mockResult);
     });
   });

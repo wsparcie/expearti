@@ -1,10 +1,67 @@
+import { ValidationPipe  } from "@nestjs/common";
+import type {INestApplication} from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import helmet from "helmet";
 
+import { AllExceptionsFilter } from "./common/all-exceptions.filter";
 import { AppModule } from "./app.module";
 
+function validateEnvironment(): void {
+  if (process.env.NODE_ENV !== "production") {
+    return;
+  }
+  const missing: string[] = [];
+  if (!process.env.DATABASE_URL) {
+    missing.push("DATABASE_URL");
+  }
+  const jwt = process.env.JWT_SECRET;
+  if (
+    jwt === undefined ||
+    jwt === "" ||
+    jwt === "dev-secret-do-not-use-in-production"
+  ) {
+    missing.push("JWT_SECRET (non-default)");
+  }
+  if (!process.env.CORS_ORIGIN) {
+    missing.push("CORS_ORIGIN");
+  }
+  if (!process.env.APP_URL) {
+    missing.push("APP_URL");
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `Refusing to start in production without: ${missing.join(", ")}`,
+    );
+  }
+}
+
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {});
+  validateEnvironment();
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {});
+
+  app.set("trust proxy", 1);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      hsts: { maxAge: 31_536_000, includeSubDomains: true, preload: true },
+    }),
+  );
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      forbidUnknownValues: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: false },
+    }),
+  );
+
+  app.useGlobalFilters(new AllExceptionsFilter());
 
   app.enableCors({
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
@@ -27,11 +84,26 @@ async function bootstrap() {
         return;
       }
 
+      const envOrigins = (process.env.CORS_ORIGIN ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter((value) => value !== "");
+
+      if (process.env.NODE_ENV === "production") {
+        if (envOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error("Not allowed by CORS"), false);
+        return;
+      }
+
       const localhostPattern =
         /^https?:\/\/(localhost|127\.0\.0\.1):(50\d{2}|5[1-5]\d{2})$/;
       const allowedDomains = [
         "http://budzetownik-dev.local",
         "http://budzetownik-prod.local",
+        ...envOrigins,
       ];
 
       if (localhostPattern.test(origin) || allowedDomains.includes(origin)) {
@@ -45,6 +117,18 @@ async function bootstrap() {
     credentials: true,
   });
 
+  const enableSwagger =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ENABLE_SWAGGER !== "false";
+
+  if (enableSwagger) {
+    setupSwagger(app);
+  }
+
+  await app.listen(process.env.PORT ?? 5001, "0.0.0.0");
+}
+
+function setupSwagger(app: INestApplication) {
   const config = new DocumentBuilder()
     .setTitle("Wakacyjne API")
     .setDescription("Budżetownik API")
@@ -57,7 +141,5 @@ async function bootstrap() {
     .build();
   const document = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup("api", app, document);
-
-  await app.listen(process.env.PORT ?? 5001, "0.0.0.0");
 }
 bootstrap();

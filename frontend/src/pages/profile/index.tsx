@@ -4,6 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
+  notificationApi
+  
+} from '@/lib/api'
+import type {NotificationSettings} from '@/lib/api';
+import {
   User,
   Mail,
   Shield,
@@ -12,6 +17,7 @@ import {
   Lock,
   Check,
   AlertCircle,
+  Bell,
 } from 'lucide-react'
 
 export default function ProfilePage() {
@@ -36,7 +42,33 @@ export default function ProfilePage() {
   >('idle')
   const [passwordError, setPasswordError] = useState('')
 
-  // Populate form from user once loaded
+  const [notifications, setNotifications] =
+    useState<NotificationSettings | null>(null)
+  const [notificationStatus, setNotificationStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle')
+
+  useEffect(() => {
+    notificationApi
+      .get()
+      .then((settings) => { setNotifications(settings); })
+      .catch(() => {})
+  }, [])
+
+  const toggleNotification = async (key: keyof NotificationSettings) => {
+    if (!notifications) {return}
+    const next = { ...notifications, [key]: !notifications[key] }
+    setNotifications(next)
+    setNotificationStatus('saving')
+    try {
+      await notificationApi.update({ [key]: next[key] })
+      setNotificationStatus('saved')
+    } catch {
+      setNotificationStatus('error')
+      setNotifications(notifications)
+    }
+  }
+
   useEffect(() => {
     if (user) {
       setProfileForm({
@@ -55,10 +87,10 @@ export default function ProfilePage() {
         note: profileForm.note || undefined,
       })
       setProfileStatus('saved')
-      setTimeout(() => setProfileStatus('idle'), 2500)
-    } catch (err) {
+      setTimeout(() => { setProfileStatus('idle'); }, 2500)
+    } catch (error) {
       setProfileStatus('error')
-      setProfileError(err instanceof Error ? err.message : 'Update failed')
+      setProfileError(error instanceof Error ? error.message : 'Update failed')
     }
   }
 
@@ -77,16 +109,16 @@ export default function ProfilePage() {
       await changePassword(passwordForm.current, passwordForm.next)
       setPasswordStatus('saved')
       setPasswordForm({ current: '', next: '', confirm: '' })
-      setTimeout(() => setPasswordStatus('idle'), 2500)
-    } catch (err) {
+      setTimeout(() => { setPasswordStatus('idle'); }, 2500)
+    } catch (error) {
       setPasswordStatus('error')
       setPasswordError(
-        err instanceof Error ? err.message : 'Password change failed',
+        error instanceof Error ? error.message : 'Password change failed',
       )
     }
   }
 
-  if (!user) return null
+  if (!user) {return null}
 
   const initials = (user.username ?? user.email).charAt(0).toUpperCase()
 
@@ -161,7 +193,7 @@ export default function ProfilePage() {
             <Input
               value={profileForm.username}
               onChange={(e) =>
-                setProfileForm({ ...profileForm, username: e.target.value })
+                { setProfileForm({ ...profileForm, username: e.target.value }); }
               }
               placeholder="Enter username"
             />
@@ -175,9 +207,9 @@ export default function ProfilePage() {
               rows={3}
               value={profileForm.note}
               onChange={(e) =>
-                setProfileForm({ ...profileForm, note: e.target.value })
+                { setProfileForm({ ...profileForm, note: e.target.value }); }
               }
-              placeholder="A short bio or note about yourself…"
+              placeholder="A short note (do not enter personal data)"
             />
           </div>
 
@@ -222,7 +254,7 @@ export default function ProfilePage() {
               type="password"
               value={passwordForm.current}
               onChange={(e) =>
-                setPasswordForm({ ...passwordForm, current: e.target.value })
+                { setPasswordForm({ ...passwordForm, current: e.target.value }); }
               }
               placeholder="Enter current password"
             />
@@ -235,7 +267,7 @@ export default function ProfilePage() {
               type="password"
               value={passwordForm.next}
               onChange={(e) =>
-                setPasswordForm({ ...passwordForm, next: e.target.value })
+                { setPasswordForm({ ...passwordForm, next: e.target.value }); }
               }
               placeholder="At least 8 characters"
             />
@@ -248,18 +280,16 @@ export default function ProfilePage() {
               type="password"
               value={passwordForm.confirm}
               onChange={(e) =>
-                setPasswordForm({ ...passwordForm, confirm: e.target.value })
+                { setPasswordForm({ ...passwordForm, confirm: e.target.value }); }
               }
               placeholder="Repeat new password"
             />
           </div>
 
-          {(passwordStatus === 'error' || passwordError) && (
-            <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+          {(passwordStatus === 'error' || passwordError) ? <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               {passwordError}
-            </div>
-          )}
+            </div> : null}
 
           <Button
             variant="outline"
@@ -282,6 +312,59 @@ export default function ProfilePage() {
               'Update Password'
             )}
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Bell className="h-4 w-4" /> Email Notifications
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {notifications ? (
+            <>
+              {[
+                {
+                  key: 'notifySettlement' as const,
+                  label: 'Trip settlement summaries',
+                },
+                {
+                  key: 'notifyInvitations' as const,
+                  label: 'Trip invitations',
+                },
+                {
+                  key: 'notifyNewExpenses' as const,
+                  label: 'New expenses',
+                },
+              ].map(({ key, label }) => (
+                <label
+                  key={key}
+                  className="flex items-center justify-between gap-3 text-sm text-gray-700"
+                >
+                  <span>{label}</span>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={notifications[key]}
+                    onChange={() => {
+                      void toggleNotification(key)
+                    }}
+                  />
+                </label>
+              ))}
+              {notificationStatus === 'error' && (
+                <p className="text-sm text-red-600">
+                  Could not save your preferences.
+                </p>
+              )}
+              {notificationStatus === 'saved' && (
+                <p className="text-sm text-green-600">Preferences saved.</p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-gray-500">Loading…</p>
+          )}
         </CardContent>
       </Card>
     </div>

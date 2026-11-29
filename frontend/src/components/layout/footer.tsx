@@ -1,8 +1,6 @@
-import { useRouter } from 'next/router'
+import Link from 'next/link'
 
 export function Footer() {
-  const router = useRouter()
-
   return (
     <footer className="border-t">
       <div className="container mx-auto px-8 py-16">
@@ -54,24 +52,28 @@ export function Footer() {
             <h4 className="font-semibold mb-4">Legal</h4>
             <ul className="space-y-2 text-sm text-gray-600">
               <li>
-                <a href="#" className="hover:text-blue-600 transition-colors">
+                <Link
+                  href="/privacy"
+                  className="hover:text-blue-600 transition-colors"
+                >
                   Privacy Policy
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#" className="hover:text-blue-600 transition-colors">
+                <Link
+                  href="/terms"
+                  className="hover:text-blue-600 transition-colors"
+                >
                   Terms of Service
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#" className="hover:text-blue-600 transition-colors">
+                <Link
+                  href="/cookies"
+                  className="hover:text-blue-600 transition-colors"
+                >
                   Cookie Policy
-                </a>
-              </li>
-              <li>
-                <a href="#" className="hover:text-blue-600 transition-colors">
-                  GDPR
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

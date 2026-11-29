@@ -5,14 +5,16 @@ import {
   expenseApi,
   tripApi,
   participantApi,
-  type Expense,
-  type CreateExpenseDto,
-  type UpdateExpenseDto,
-  type Trip,
-  type Participant,
+  currencyApi,
+  
+  
+  
+  
+  
   ExpenseCategory,
-  enumUtils,
+  enumUtils
 } from '@/lib/api'
+import type {Expense, CreateExpenseDto, UpdateExpenseDto, Trip, Participant} from '@/lib/api';
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -21,7 +23,7 @@ import { formatDate, formatCurrency } from '@/lib/utils'
 
 export default function ExpensesPage() {
   const router = useRouter()
-  const { trip: tripIdParam } = router.query
+  const { trip: tripIdParameter } = router.query
 
   const [isCreating, setIsCreating] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -34,26 +36,31 @@ export default function ExpensesPage() {
     recipientName: '',
     recipientIban: '',
     note: '',
-    tripId: tripIdParam ? Number(tripIdParam) : undefined,
+    tripId: tripIdParameter ? Number(tripIdParameter) : undefined,
     participantId: undefined,
+  })
+
+  const { data: ratesStatus } = useQuery({
+    queryKey: ['currency-status'],
+    queryFn: async () => currencyApi.getStatus(),
   })
 
   const queryClient = useQueryClient()
 
   const { data: expenses, isLoading } = useQuery({
     queryKey: ['expenses'],
-    queryFn: () => expenseApi.getAll(),
+    queryFn: async () => expenseApi.getAll(),
   })
 
   const { data: trips } = useQuery({
     queryKey: ['trips'],
-    queryFn: () => tripApi.getAll(),
+    queryFn: async () => tripApi.getAll(),
     enabled: isCreating || editingId !== null,
   })
 
   const { data: participants } = useQuery({
     queryKey: ['participants'],
-    queryFn: () => participantApi.getAll(),
+    queryFn: async () => participantApi.getAll(),
     enabled: isCreating || editingId !== null,
   })
 
@@ -64,9 +71,9 @@ export default function ExpensesPage() {
     : []
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateExpenseDto) => expenseApi.create(data),
+    mutationFn: async (data: CreateExpenseDto) => expenseApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['expenses'] })
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] })
       setIsCreating(false)
       resetForm()
     },
@@ -76,13 +83,13 @@ export default function ExpensesPage() {
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: UpdateExpenseDto }) =>
+    mutationFn: async ({ id, data }: { id: number; data: UpdateExpenseDto }) =>
       expenseApi.update(id, {
         ...data,
         updatedAt: new Date().toISOString(),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['expenses'] })
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] })
       setEditingId(null)
       resetForm()
     },
@@ -94,7 +101,7 @@ export default function ExpensesPage() {
   const deleteMutation = useMutation({
     mutationFn: expenseApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['expenses'] })
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] })
     },
     onError: (error) => {
       console.error('Failed to delete expense:', error)
@@ -111,7 +118,7 @@ export default function ExpensesPage() {
       recipientName: '',
       recipientIban: '',
       note: '',
-      tripId: tripIdParam ? Number(tripIdParam) : undefined,
+      tripId: tripIdParameter ? Number(tripIdParameter) : undefined,
       participantId: undefined,
     })
   }
@@ -166,8 +173,8 @@ export default function ExpensesPage() {
   const getDisplayName = (
     expense: Expense
   ): { tripName?: string; participantName?: string } => {
-    let tripName = undefined
-    let participantName = undefined
+    let tripName
+    let participantName
 
     if (expense.tripId) {
       const trip = tripsData.find((t) => t.id === expense.tripId)
@@ -179,7 +186,7 @@ export default function ExpensesPage() {
         (p) => p.id === expense.participantId
       )
       participantName = participant
-        ? `${participant.name} ${participant.surname}`
+        ? participant.name
         : undefined
     }
 
@@ -207,7 +214,7 @@ export default function ExpensesPage() {
           </p>
         </div>
         <Button
-          onClick={() => setIsCreating(true)}
+          onClick={() => { setIsCreating(true); }}
           disabled={isCreating || editingId !== null}
         >
           <Plus size={16} className="mr-2" />
@@ -215,8 +222,21 @@ export default function ExpensesPage() {
         </Button>
       </div>
 
-      {(isCreating || editingId !== null) && (
-        <Card>
+      {ratesStatus ? <div
+          className={`rounded-md border px-3 py-2 text-sm ${
+            ratesStatus.stale
+              ? 'border-amber-200 bg-amber-50 text-amber-800'
+              : 'border-gray-200 bg-gray-50 text-gray-600'
+          }`}
+        >
+          {ratesStatus.updatedAt === null
+            ? 'Exchange rates are not available yet'
+            : `Exchange rates from ${formatDate(ratesStatus.updatedAt)}${
+                ratesStatus.stale ? ' — may be out of date' : ''
+              }`}
+        </div> : null}
+
+      {(isCreating || editingId !== null) ? <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               {editingId ? 'Edit Expense' : 'Create New Expense'}
@@ -235,7 +255,7 @@ export default function ExpensesPage() {
                   <Input
                     value={formData.title}
                     onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
+                      { setFormData({ ...formData, title: e.target.value }); }
                     }
                     placeholder="Expense description"
                     required
@@ -249,10 +269,10 @@ export default function ExpensesPage() {
                   <select
                     value={formData.category}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         category: e.target.value as ExpenseCategory,
-                      })
+                      }); }
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-md"
                     required
@@ -274,10 +294,10 @@ export default function ExpensesPage() {
                     min="0"
                     value={formData.amount || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         amount: e.target.value ? Number(e.target.value) : 0,
-                      })
+                      }); }
                     }
                     placeholder="0.00"
                     required
@@ -290,7 +310,7 @@ export default function ExpensesPage() {
                   <Input
                     value={formData.currency}
                     onChange={(e) =>
-                      setFormData({ ...formData, currency: e.target.value })
+                      { setFormData({ ...formData, currency: e.target.value }); }
                     }
                     placeholder="USD"
                     maxLength={3}
@@ -305,10 +325,10 @@ export default function ExpensesPage() {
                     min="1"
                     value={formData.quantity || 1}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
-                        quantity: e.target.value ? parseInt(e.target.value) : 1,
-                      })
+                        quantity: e.target.value ? Number.parseInt(e.target.value) : 1,
+                      }); }
                     }
                   />
                 </div>
@@ -319,10 +339,10 @@ export default function ExpensesPage() {
                   <Input
                     value={formData.recipientName || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         recipientName: e.target.value,
-                      })
+                      }); }
                     }
                     placeholder="Who received the payment"
                   />
@@ -334,10 +354,10 @@ export default function ExpensesPage() {
                   <Input
                     value={formData.recipientIban || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         recipientIban: e.target.value,
-                      })
+                      }); }
                     }
                     placeholder="Bank account number"
                   />
@@ -347,12 +367,12 @@ export default function ExpensesPage() {
                   <select
                     value={formData.tripId || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         tripId: e.target.value
                           ? Number(e.target.value)
                           : undefined,
-                      })
+                      }); }
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   >
@@ -371,19 +391,19 @@ export default function ExpensesPage() {
                   <select
                     value={formData.participantId || ''}
                     onChange={(e) =>
-                      setFormData({
+                      { setFormData({
                         ...formData,
                         participantId: e.target.value
                           ? Number(e.target.value)
                           : undefined,
-                      })
+                      }); }
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   >
                     <option value="">Select a participant</option>
                     {participantsData.map((participant) => (
                       <option key={participant.id} value={participant.id}>
-                        {participant.name} {participant.surname}
+                        {participant.name}
                       </option>
                     ))}
                   </select>
@@ -395,9 +415,9 @@ export default function ExpensesPage() {
                 <textarea
                   value={formData.note || ''}
                   onChange={(e) =>
-                    setFormData({ ...formData, note: e.target.value })
+                    { setFormData({ ...formData, note: e.target.value }); }
                   }
-                  placeholder="Additional details about this expense..."
+                  placeholder="Additional details (do not enter personal data)"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   rows={3}
                 />
@@ -430,8 +450,7 @@ export default function ExpensesPage() {
               </div>
             </form>
           </CardContent>
-        </Card>
-      )}
+        </Card> : null}
 
       {expensesData.length === 0 && !isCreating && (
         <Card>
@@ -443,7 +462,7 @@ export default function ExpensesPage() {
             <p className="text-gray-600 mb-4">
               Start tracking your travel expenses
             </p>
-            <Button onClick={() => setIsCreating(true)}>
+            <Button onClick={() => { setIsCreating(true); }}>
               <Plus className="h-4 w-4 mr-2" />
               Add Your First Expense
             </Button>
@@ -474,14 +493,14 @@ export default function ExpensesPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => startEdit(expense)}
+                      onClick={() => { startEdit(expense); }}
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => deleteMutation.mutate(expense.id)}
+                      onClick={() => { deleteMutation.mutate(expense.id); }}
                       disabled={deleteMutation.isPending}
                     >
                       {deleteMutation.isPending ? (
@@ -499,39 +518,31 @@ export default function ExpensesPage() {
                     {enumUtils.getExpenseCategoryLabel(expense.category)}
                   </div>
 
-                  {expense.quantity && expense.quantity > 1 && (
-                    <div className="flex justify-between">
+                  {expense.quantity && expense.quantity > 1 ? <div className="flex justify-between">
                       <span>Quantity:</span>
                       <span className="font-medium">{expense.quantity}</span>
-                    </div>
-                  )}
+                    </div> : null}
 
-                  {expense.recipientName && (
-                    <div className="flex justify-between">
+                  {expense.recipientName ? <div className="flex justify-between">
                       <span>Recipient:</span>
                       <span className="font-medium truncate ml-2 max-w-[120px]">
                         {expense.recipientName}
                       </span>
-                    </div>
-                  )}
+                    </div> : null}
 
-                  {tripName && (
-                    <div className="flex justify-between">
+                  {tripName ? <div className="flex justify-between">
                       <span>Trip:</span>
                       <span className="font-medium truncate ml-2 max-w-[120px]">
                         {tripName}
                       </span>
-                    </div>
-                  )}
+                    </div> : null}
 
-                  {participantName && (
-                    <div className="flex justify-between">
+                  {participantName ? <div className="flex justify-between">
                       <span>Participant:</span>
                       <span className="font-medium truncate ml-2 max-w-[120px]">
                         {participantName}
                       </span>
-                    </div>
-                  )}
+                    </div> : null}
 
                   <div className="flex justify-between">
                     <span>Date:</span>
@@ -540,13 +551,11 @@ export default function ExpensesPage() {
                     </span>
                   </div>
 
-                  {expense.note && (
-                    <div className="pt-2 border-t border-gray-200">
+                  {expense.note ? <div className="pt-2 border-t border-gray-200">
                       <p className="text-sm italic text-gray-600">
                         &quot;{expense.note}&quot;
                       </p>
-                    </div>
-                  )}
+                    </div> : null}
                 </div>
               </CardContent>
             </Card>

@@ -7,11 +7,11 @@ export function useAuthRedirect() {
   const router = useRouter()
 
   useEffect(() => {
-    if (loading) return
+    if (loading) {return}
     const publicRoutes = ['/auth/login', '/auth/register', '/']
     const isPublicRoute = publicRoutes.includes(router.pathname)
     if (!isAuthenticated && !isPublicRoute) {
-      router.push('/auth/login')
+      void router.push('/auth/login')
       return
     }
     if (
@@ -19,8 +19,8 @@ export function useAuthRedirect() {
       (router.pathname === '/auth/login' ||
         router.pathname === '/auth/register')
     ) {
-      router.push('/dashboard')
-      return
+      void router.push('/dashboard')
+      
     }
   }, [isAuthenticated, loading, router])
   return { isAuthenticated, loading }

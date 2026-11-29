@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  calendarApi,
-  type CalendarEvent,
-  type CreateCalendarEventDto,
+  calendarApi
+  
+  
 } from '@/lib/api'
+import type {CalendarEvent, CreateCalendarEventDto} from '@/lib/api';
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -34,7 +35,6 @@ const MONTHS = [
   'December',
 ]
 
-/** Compare a calendar day against an event's date range using plain string comparison */
 function dayInRange(
   year: number,
   month: number,
@@ -66,27 +66,27 @@ export default function CalendarPage() {
 
   const { data: events = [] } = useQuery<CalendarEvent[]>({
     queryKey: ['calendar'],
-    queryFn: () => calendarApi.getAll(),
+    queryFn: async () => calendarApi.getAll(),
     select: (response) => {
-      if (Array.isArray(response)) return response
+      if (Array.isArray(response)) {return response}
       return (response as { data: CalendarEvent[] }).data ?? []
     },
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateCalendarEventDto) => calendarApi.create(data),
+    mutationFn: async (data: CreateCalendarEventDto) => calendarApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       setShowForm(false)
       resetForm()
     },
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: CreateCalendarEventDto }) =>
+    mutationFn: async ({ id, data }: { id: number; data: CreateCalendarEventDto }) =>
       calendarApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       setShowForm(false)
       setEditingId(null)
       resetForm()
@@ -95,30 +95,29 @@ export default function CalendarPage() {
 
   const deleteMutation = useMutation({
     mutationFn: calendarApi.delete,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['calendar'] }),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: ['calendar'] }),
   })
 
   const resetForm = () =>
-    setForm({ title: '', description: '', startDate: '', endDate: '' })
+    { setForm({ title: '', description: '', startDate: '', endDate: '' }); }
 
-  // Build month grid
   const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay()
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
   const gridDays: (number | null)[] = []
-  for (let i = 0; i < firstDayOfMonth; i++) gridDays.push(null)
-  for (let d = 1; d <= daysInMonth; d++) gridDays.push(d)
-  while (gridDays.length % 7 !== 0) gridDays.push(null)
+  for (let index = 0; index < firstDayOfMonth; index++) {gridDays.push(null)}
+  for (let d = 1; d <= daysInMonth; d++) {gridDays.push(d)}
+  while (gridDays.length % 7 !== 0) {gridDays.push(null)}
 
   const eventsForDay = (day: number) =>
     events.filter((e) =>
       dayInRange(viewYear, viewMonth, day, e.startDate, e.endDate),
     )
 
-  const goToPrev = () => {
+  const goToPrevious = () => {
     if (viewMonth === 0) {
       setViewMonth(11)
       setViewYear(viewYear - 1)
-    } else setViewMonth(viewMonth - 1)
+    } else {setViewMonth(viewMonth - 1)}
     setSelectedDay(null)
   }
 
@@ -126,19 +125,19 @@ export default function CalendarPage() {
     if (viewMonth === 11) {
       setViewMonth(0)
       setViewYear(viewYear + 1)
-    } else setViewMonth(viewMonth + 1)
+    } else {setViewMonth(viewMonth + 1)}
     setSelectedDay(null)
   }
 
   const openAdd = (day?: number) => {
     const d = day ?? selectedDay
     if (d) {
-      const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+      const dateString = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
       setForm({
         title: '',
         description: '',
-        startDate: dateStr,
-        endDate: dateStr,
+        startDate: dateString,
+        endDate: dateString,
       })
     } else {
       resetForm()
@@ -159,9 +158,9 @@ export default function CalendarPage() {
   }
 
   const handleSubmit = () => {
-    if (!form.title.trim()) return
-    if (editingId) updateMutation.mutate({ id: editingId, data: form })
-    else createMutation.mutate(form)
+    if (!form.title.trim()) {return}
+    if (editingId) {updateMutation.mutate({ id: editingId, data: form })}
+    else {createMutation.mutate(form)}
   }
 
   const closeForm = () => {
@@ -192,7 +191,7 @@ export default function CalendarPage() {
           <Calendar className="h-7 w-7 text-indigo-600" />
           <h1 className="text-2xl font-bold text-gray-900">Calendar</h1>
         </div>
-        <Button size="sm" onClick={() => openAdd()}>
+        <Button size="sm" onClick={() => { openAdd(); }}>
           <Plus className="h-4 w-4 mr-1" /> Add Event
         </Button>
       </div>
@@ -203,7 +202,7 @@ export default function CalendarPage() {
           {/* Navigation */}
           <div className="flex items-center justify-between mb-3">
             <button
-              onClick={goToPrev}
+              onClick={goToPrevious}
               className="p-2 rounded-md hover:bg-gray-100 transition-colors"
             >
               <ChevronLeft className="h-5 w-5" />
@@ -235,8 +234,8 @@ export default function CalendarPage() {
 
               {/* Grid cells */}
               <div className="grid grid-cols-7 gap-0.5">
-                {gridDays.map((day, i) => {
-                  if (!day) return <div key={i} className="h-14" />
+                {gridDays.map((day, index) => {
+                  if (!day) {return <div key={index} className="h-14" />}
 
                   const dayEvents = eventsForDay(day)
                   const todayCell = isToday(day)
@@ -244,8 +243,8 @@ export default function CalendarPage() {
 
                   return (
                     <button
-                      key={i}
-                      onClick={() => setSelectedDay(selected ? null : day)}
+                      key={index}
+                      onClick={() => { setSelectedDay(selected ? null : day); }}
                       className={`h-14 p-1.5 rounded-lg text-left flex flex-col transition-colors ${
                         selected
                           ? 'bg-indigo-100 ring-2 ring-indigo-500'
@@ -288,8 +287,7 @@ export default function CalendarPage() {
         {/* Right panel */}
         <div className="space-y-4">
           {/* Form */}
-          {showForm && (
-            <Card className="border-indigo-200">
+          {showForm ? <Card className="border-indigo-200">
               <CardContent className="pt-4 space-y-3 pb-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold text-sm">
@@ -302,14 +300,14 @@ export default function CalendarPage() {
                 <Input
                   placeholder="Event title *"
                   value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, title: e.target.value }); }}
                   className="h-8 text-sm"
                 />
                 <Input
                   placeholder="Description"
                   value={form.description ?? ''}
                   onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
+                    { setForm({ ...form, description: e.target.value }); }
                   }
                   className="h-8 text-sm"
                 />
@@ -320,7 +318,7 @@ export default function CalendarPage() {
                       type="date"
                       value={form.startDate}
                       onChange={(e) =>
-                        setForm({ ...form, startDate: e.target.value })
+                        { setForm({ ...form, startDate: e.target.value }); }
                       }
                       className="h-8 text-sm mt-0.5"
                     />
@@ -331,7 +329,7 @@ export default function CalendarPage() {
                       type="date"
                       value={form.endDate}
                       onChange={(e) =>
-                        setForm({ ...form, endDate: e.target.value })
+                        { setForm({ ...form, endDate: e.target.value }); }
                       }
                       className="h-8 text-sm mt-0.5"
                     />
@@ -360,19 +358,17 @@ export default function CalendarPage() {
                   </Button>
                 </div>
               </CardContent>
-            </Card>
-          )}
+            </Card> : null}
 
           {/* Selected day events */}
-          {selectedDay && !showForm && (
-            <div>
+          {selectedDay && !showForm ? <div>
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-semibold text-gray-900">
                   {MONTHS[viewMonth]} {selectedDay}
                 </h3>
                 <Button
                   size="sm"
-                  onClick={() => openAdd(selectedDay)}
+                  onClick={() => { openAdd(selectedDay); }}
                   className="h-7 text-xs"
                 >
                   <Plus className="h-3 w-3 mr-1" /> Add
@@ -392,11 +388,9 @@ export default function CalendarPage() {
                           <p className="text-sm font-medium text-gray-900 truncate">
                             {event.title}
                           </p>
-                          {event.description && (
-                            <p className="text-xs text-gray-500 mt-0.5 truncate">
+                          {event.description ? <p className="text-xs text-gray-500 mt-0.5 truncate">
                               {event.description}
-                            </p>
-                          )}
+                            </p> : null}
                           <p className="text-xs text-gray-400 mt-0.5">
                             {new Date(event.startDate).toLocaleDateString()} –{' '}
                             {new Date(event.endDate).toLocaleDateString()}
@@ -404,13 +398,13 @@ export default function CalendarPage() {
                         </div>
                         <div className="flex gap-1 shrink-0">
                           <button
-                            onClick={() => startEdit(event)}
+                            onClick={() => { startEdit(event); }}
                             className="text-gray-400 hover:text-indigo-600 transition-colors"
                           >
                             <Edit className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            onClick={() => deleteMutation.mutate(event.id)}
+                            onClick={() => { deleteMutation.mutate(event.id); }}
                             className="text-gray-400 hover:text-red-500 transition-colors"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -421,8 +415,7 @@ export default function CalendarPage() {
                   ))}
                 </div>
               )}
-            </div>
-          )}
+            </div> : null}
 
           {/* Upcoming events list */}
           {!showForm && !selectedDay && (
@@ -458,11 +451,9 @@ export default function CalendarPage() {
                           <p className="text-sm font-medium text-gray-900 truncate">
                             {event.title}
                           </p>
-                          {event.description && (
-                            <p className="text-xs text-gray-400 truncate">
+                          {event.description ? <p className="text-xs text-gray-400 truncate">
                               {event.description}
-                            </p>
-                          )}
+                            </p> : null}
                         </div>
                       </button>
                     )

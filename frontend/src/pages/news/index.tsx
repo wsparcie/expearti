@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { newsApi, type News, type CreateNewsDto } from '@/lib/api'
+import { newsApi   } from '@/lib/api'
+import type {News, CreateNewsDto} from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/components/contexts/AuthContext'
 import { Input } from '@/components/ui/input'
 import {
   Newspaper,
@@ -34,13 +36,13 @@ interface WikiFeaturedResponse {
 
 function stripWikiMarkup(text: string): string {
   return text
-    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
-    .replace(/\{\{[^}]+\}\}/g, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/'''/g, '')
-    .replace(/''/g, '')
-    .replace(/\s+/g, ' ')
+    .replaceAll(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replaceAll(/\[\[([^\]]+)\]\]/g, '$1')
+    .replaceAll(/\{\{[^}]+\}\}/g, '')
+    .replaceAll(/<[^>]+>/g, '')
+    .replaceAll('\'\'\'', '')
+    .replaceAll('\'\'', '')
+    .replaceAll(/\s+/g, ' ')
     .trim()
 }
 
@@ -52,6 +54,8 @@ interface GeoLocation {
 }
 
 export default function NewsPage() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
   const [location, setLocation] = useState<GeoLocation>({})
   const [geoError, setGeoError] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
@@ -65,7 +69,6 @@ export default function NewsPage() {
   const queryClient = useQueryClient()
   const today = new Date()
 
-  // Geolocation
   useEffect(() => {
     if (!('geolocation' in navigator)) {
       setGeoError('Geolocation not supported')
@@ -102,11 +105,10 @@ export default function NewsPage() {
           setLocation({ lat: latitude, lon: longitude })
         }
       },
-      () => setGeoError('Location access denied'),
+      () => { setGeoError('Location access denied'); },
     )
   }, [])
 
-  // Wikipedia Featured Feed
   const {
     data: wikiData,
     isLoading: wikiLoading,
@@ -120,27 +122,26 @@ export default function NewsPage() {
       const res = await fetch(
         `https://en.wikipedia.org/api/rest_v1/feed/featured/${year}/${month}/${day}`,
       )
-      if (!res.ok) throw new Error('Failed to fetch news')
+      if (!res.ok) {throw new Error('Failed to fetch news')}
       return res.json() as Promise<WikiFeaturedResponse>
     },
     staleTime: 1000 * 60 * 60,
     retry: 1,
   })
 
-  // Manual news from backend
   const { data: manualNews = [] } = useQuery<News[]>({
     queryKey: ['news'],
-    queryFn: () => newsApi.getAll(),
+    queryFn: async () => newsApi.getAll(),
     select: (response) => {
-      if (Array.isArray(response)) return response
+      if (Array.isArray(response)) {return response}
       return (response as { data: News[] }).data ?? []
     },
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateNewsDto) => newsApi.create(data),
+    mutationFn: async (data: CreateNewsDto) => newsApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['news'] })
+      void queryClient.invalidateQueries({ queryKey: ['news'] })
       setShowAddForm(false)
       setForm({
         title: '',
@@ -152,7 +153,7 @@ export default function NewsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: newsApi.delete,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['news'] }),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: ['news'] }),
   })
 
   const newsItems = wikiData?.news ?? []
@@ -191,7 +192,7 @@ export default function NewsPage() {
           </div>
         </div>
         <button
-          onClick={() => refetch()}
+          onClick={async () => refetch()}
           className="p-2 text-gray-400 hover:text-indigo-600 transition-colors"
           title="Refresh"
         >
@@ -202,48 +203,41 @@ export default function NewsPage() {
       {/* Wikipedia News */}
       {wikiLoading ? (
         <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
+          {[1, 2, 3].map((index) => (
             <div
-              key={i}
+              key={index}
               className="h-28 rounded-lg bg-gray-100 animate-pulse"
             />
           ))}
         </div>
       ) : newsItems.length > 0 ? (
         <div className="space-y-4">
-          {newsItems.map((item, i) => {
+          {newsItems.map((item, index) => {
             const headline = stripWikiMarkup(item.story)
             const mainLink = item.links?.[0]
             return (
-              <Card key={i} className="hover:shadow-md transition-shadow">
+              <Card key={index} className="hover:shadow-md transition-shadow">
                 <CardContent className="pt-4 flex gap-4">
-                  {mainLink?.thumbnail?.source && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                  {mainLink?.thumbnail?.source ? <img
                       src={mainLink.thumbnail.source}
                       alt={mainLink.title}
                       className="w-20 h-20 object-cover rounded-md shrink-0"
-                    />
-                  )}
+                    /> : null}
                   <div className="min-w-0">
                     <p className="font-semibold text-gray-900 leading-snug">
                       {headline}
                     </p>
-                    {mainLink?.extract && (
-                      <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+                    {mainLink?.extract ? <p className="text-sm text-gray-600 mt-1 line-clamp-2">
                         {mainLink.extract}
-                      </p>
-                    )}
-                    {mainLink?.content_urls?.desktop?.page && (
-                      <a
+                      </p> : null}
+                    {mainLink?.content_urls?.desktop?.page ? <a
                         href={mainLink.content_urls.desktop.page}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-xs text-indigo-600 hover:underline mt-1.5 inline-flex items-center gap-1"
                       >
                         Read on Wikipedia <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                      </a> : null}
                   </div>
                 </CardContent>
               </Card>
@@ -262,7 +256,7 @@ export default function NewsPage() {
       {/* My Articles section */}
       <div className="border-t pt-4">
         <button
-          onClick={() => setShowManual(!showManual)}
+          onClick={() => { setShowManual(!showManual); }}
           className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-gray-900"
         >
           {showManual ? (
@@ -273,29 +267,27 @@ export default function NewsPage() {
           My Articles ({manualNews.length})
         </button>
 
-        {showManual && (
-          <div className="mt-4 space-y-4">
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => setShowAddForm(!showAddForm)}>
+        {showManual ? <div className="mt-4 space-y-4">
+            {isAdmin ? <div className="flex justify-end">
+              <Button size="sm" onClick={() => { setShowAddForm(!showAddForm); }}>
                 <Plus className="h-4 w-4 mr-2" /> Add Article
               </Button>
-            </div>
+            </div> : null}
 
-            {showAddForm && (
-              <Card className="border-indigo-200 bg-indigo-50">
+            {isAdmin && showAddForm ? <Card className="border-indigo-200 bg-indigo-50">
                 <CardContent className="pt-4 space-y-3">
                   <Input
                     placeholder="Title"
                     value={form.title}
                     onChange={(e) =>
-                      setForm({ ...form, title: e.target.value })
+                      { setForm({ ...form, title: e.target.value }); }
                     }
                   />
                   <textarea
                     placeholder="Content"
                     value={form.content}
                     onChange={(e) =>
-                      setForm({ ...form, content: e.target.value })
+                      { setForm({ ...form, content: e.target.value }); }
                     }
                     rows={3}
                     className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -303,7 +295,7 @@ export default function NewsPage() {
                   <div className="flex gap-2">
                     <Button
                       size="sm"
-                      onClick={() => createMutation.mutate(form)}
+                      onClick={() => { createMutation.mutate(form); }}
                       disabled={!form.title.trim() || createMutation.isPending}
                     >
                       Save
@@ -311,14 +303,13 @@ export default function NewsPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setShowAddForm(false)}
+                      onClick={() => { setShowAddForm(false); }}
                     >
                       Cancel
                     </Button>
                   </div>
                 </CardContent>
-              </Card>
-            )}
+              </Card> : null}
 
             {manualNews.length === 0 ? (
               <p className="text-sm text-gray-400">No saved articles yet.</p>
@@ -334,18 +325,17 @@ export default function NewsPage() {
                         {item.content}
                       </p>
                     </div>
-                    <button
-                      onClick={() => deleteMutation.mutate(item.id)}
+                    {isAdmin ? <button
+                      onClick={() => { deleteMutation.mutate(item.id); }}
                       className="text-gray-400 hover:text-red-500 shrink-0"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </button> : null}
                   </CardContent>
                 </Card>
               ))
             )}
-          </div>
-        )}
+          </div> : null}
       </div>
     </div>
   )

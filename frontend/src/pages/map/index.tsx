@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { mapApi, type MapLocation, type CreateMapLocationDto } from '@/lib/api'
+import { mapApi   } from '@/lib/api'
+import type {MapLocation, CreateMapLocationDto} from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,7 +12,7 @@ interface GeoPos {
   lon: number
 }
 
-function getMapSrc(lat: number, lon: number, zoom = 0.04): string {
+function getMapSource(lat: number, lon: number, zoom = 0.04): string {
   return `https://www.openstreetmap.org/export/embed.html?bbox=${lon - zoom},${lat - zoom},${lon + zoom},${lat + zoom}&layer=mapnik&marker=${lat},${lon}`
 }
 
@@ -67,7 +68,6 @@ export default function MapPage() {
             `${city}${city && data.address.country ? ', ' : ''}${data.address.country ?? ''}`,
           )
         } catch {
-          // ignore reverse geocode failure
         }
       },
       () => {
@@ -83,17 +83,17 @@ export default function MapPage() {
 
   const { data: locations = [] } = useQuery<MapLocation[]>({
     queryKey: ['map'],
-    queryFn: () => mapApi.getAll(),
+    queryFn: async () => mapApi.getAll(),
     select: (response) => {
-      if (Array.isArray(response)) return response
+      if (Array.isArray(response)) {return response}
       return (response as { data: MapLocation[] }).data ?? []
     },
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateMapLocationDto) => mapApi.create(data),
+    mutationFn: async (data: CreateMapLocationDto) => mapApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['map'] })
+      void queryClient.invalidateQueries({ queryKey: ['map'] })
       setShowAddForm(false)
       setNewName('')
       setNewDesc('')
@@ -102,11 +102,11 @@ export default function MapPage() {
 
   const deleteMutation = useMutation({
     mutationFn: mapApi.delete,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['map'] }),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: ['map'] }),
   })
 
   const saveCurrentLocation = () => {
-    if (!currentPos || !newName.trim()) return
+    if (!currentPos || !newName.trim()) {return}
     createMutation.mutate({
       name: newName.trim(),
       latitude: currentPos.lat,
@@ -123,25 +123,19 @@ export default function MapPage() {
           <MapPin className="h-7 w-7 text-indigo-600" />
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Map</h1>
-            {locationName && (
-              <p className="text-sm text-gray-500 flex items-center gap-1">
+            {locationName ? <p className="text-sm text-gray-500 flex items-center gap-1">
                 <Navigation className="h-3.5 w-3.5" /> {locationName}
-              </p>
-            )}
-            {geoError && !locationName && (
-              <p className="text-sm text-gray-400">{geoError}</p>
-            )}
+              </p> : null}
+            {geoError && !locationName ? <p className="text-sm text-gray-400">{geoError}</p> : null}
           </div>
         </div>
-        {currentPos && (
-          <Button
+        {currentPos ? <Button
             variant="outline"
             size="sm"
-            onClick={() => setMapCenter({ ...currentPos })}
+            onClick={() => { setMapCenter({ ...currentPos }); }}
           >
             <Navigation className="h-4 w-4 mr-2" /> My Location
-          </Button>
-        )}
+          </Button> : null}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
@@ -150,7 +144,7 @@ export default function MapPage() {
           {mapCenter ? (
             <iframe
               key={`${mapCenter.lat.toFixed(5)},${mapCenter.lon.toFixed(5)}`}
-              src={getMapSrc(mapCenter.lat, mapCenter.lon)}
+              src={getMapSource(mapCenter.lat, mapCenter.lon)}
               className="w-full h-[520px] rounded-xl border shadow-sm"
               title="OpenStreetMap"
               allowFullScreen
@@ -181,7 +175,7 @@ export default function MapPage() {
               Saved Locations
             </h2>
             <button
-              onClick={() => setShowAddForm(!showAddForm)}
+              onClick={() => { setShowAddForm(!showAddForm); }}
               className="text-indigo-600 hover:text-indigo-800 transition-colors"
               title="Save current location"
             >
@@ -189,8 +183,7 @@ export default function MapPage() {
             </button>
           </div>
 
-          {showAddForm && currentPos && (
-            <Card className="border-indigo-200 bg-indigo-50">
+          {showAddForm && currentPos ? <Card className="border-indigo-200 bg-indigo-50">
               <CardContent className="pt-3 space-y-2 pb-3">
                 <p className="text-xs text-gray-500">
                   📍 {currentPos.lat.toFixed(5)}, {currentPos.lon.toFixed(5)}
@@ -198,13 +191,13 @@ export default function MapPage() {
                 <Input
                   placeholder="Location name"
                   value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
+                  onChange={(e) => { setNewName(e.target.value); }}
                   className="text-sm h-8"
                 />
                 <Input
                   placeholder="Description (optional)"
                   value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
+                  onChange={(e) => { setNewDesc(e.target.value); }}
                   className="text-sm h-8"
                 />
                 <div className="flex gap-2">
@@ -219,15 +212,14 @@ export default function MapPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setShowAddForm(false)}
+                    onClick={() => { setShowAddForm(false); }}
                     className="h-7 text-xs"
                   >
                     <X className="h-3 w-3" />
                   </Button>
                 </div>
               </CardContent>
-            </Card>
-          )}
+            </Card> : null}
 
           <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
             {locations.length === 0 ? (
@@ -243,10 +235,10 @@ export default function MapPage() {
                 <button
                   key={loc.id}
                   onClick={() =>
-                    setMapCenter({
+                    { setMapCenter({
                       lat: Number(loc.latitude),
                       lon: Number(loc.longitude),
-                    })
+                    }); }
                   }
                   className={`w-full text-left p-3 rounded-lg border hover:bg-gray-50 transition-colors group ${
                     mapCenter &&
@@ -262,11 +254,9 @@ export default function MapPage() {
                         <MapPin className="h-3 w-3 text-indigo-600 shrink-0" />
                         {loc.name}
                       </p>
-                      {loc.description && (
-                        <p className="text-xs text-gray-500 mt-0.5 truncate">
+                      {loc.description ? <p className="text-xs text-gray-500 mt-0.5 truncate">
                           {loc.description}
-                        </p>
-                      )}
+                        </p> : null}
                       <p className="text-xs text-gray-400 mt-0.5">
                         {Number(loc.latitude).toFixed(4)},{' '}
                         {Number(loc.longitude).toFixed(4)}
