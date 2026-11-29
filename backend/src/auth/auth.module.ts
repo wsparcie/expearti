@@ -10,6 +10,17 @@ import { AuthGuard } from "./auth.guard";
 import { AuthService } from "./auth.service";
 import { RoleGuard } from "./roles/role.guard";
 
+function resolveJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret !== undefined && secret !== "") {
+    return secret;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("JWT_SECRET must be set in production");
+  }
+  return "dev-secret-do-not-use-in-production";
+}
+
 @Module({
   controllers: [AuthController],
   providers: [
@@ -30,7 +41,7 @@ import { RoleGuard } from "./roles/role.guard";
     EmailModule,
     JwtModule.register({
       global: true,
-      secret: process.env.JWT_SECRET ?? "dev-secret-do-not-use-in-production",
+      secret: resolveJwtSecret(),
     }),
   ],
   exports: [AuthService],
