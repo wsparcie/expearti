@@ -15,10 +15,6 @@ import type { TestingModule } from "@nestjs/testing";
 import { AppModule } from "../src/app.module";
 import { testPrisma } from "./clean-database";
 
-function tokenFrom(response: { body: unknown }): string {
-  return (response.body as { token: string }).token;
-}
-
 function idFrom(response: { body: unknown }): number {
   return (response.body as { id: number }).id;
 }
@@ -61,23 +57,25 @@ describe("Data ownership (e2e)", () => {
     );
     await app.init();
 
-    const owner = await request(app.getHttpServer())
-      .post("/auth/register")
-      .send({ email: ownerEmail, password })
-      .expect(201);
-    ownerToken = tokenFrom(owner);
+    const registerAndLogin = async (userEmail: string): Promise<string> => {
+      await request(app.getHttpServer())
+        .post("/auth/register")
+        .send({ email: userEmail, password })
+        .expect(201);
+      await testPrisma.user.update({
+        where: { email: userEmail },
+        data: { emailVerified: true },
+      });
+      const login = await request(app.getHttpServer())
+        .post("/auth/login")
+        .send({ email: userEmail, password })
+        .expect(200);
+      return login.body.token as string;
+    };
 
-    const other = await request(app.getHttpServer())
-      .post("/auth/register")
-      .send({ email: otherEmail, password })
-      .expect(201);
-    otherToken = tokenFrom(other);
-
-    const admin = await request(app.getHttpServer())
-      .post("/auth/register")
-      .send({ email: adminEmail, password })
-      .expect(201);
-    adminToken = tokenFrom(admin);
+    ownerToken = await registerAndLogin(ownerEmail);
+    otherToken = await registerAndLogin(otherEmail);
+    adminToken = await registerAndLogin(adminEmail);
     await testPrisma.user.update({
       where: { email: adminEmail },
       data: { role: Role.ADMIN },

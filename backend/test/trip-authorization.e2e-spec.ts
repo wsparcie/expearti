@@ -34,17 +34,24 @@ describe("Trip authorization (e2e)", () => {
     );
     await app.init();
 
-    const owner = await request(app.getHttpServer())
-      .post("/auth/register")
-      .send({ email: ownerEmail, password })
-      .expect(201);
-    ownerToken = owner.body.token;
+    const registerAndLogin = async (userEmail: string): Promise<string> => {
+      await request(app.getHttpServer())
+        .post("/auth/register")
+        .send({ email: userEmail, password })
+        .expect(201);
+      await testPrisma.user.update({
+        where: { email: userEmail },
+        data: { emailVerified: true },
+      });
+      const login = await request(app.getHttpServer())
+        .post("/auth/login")
+        .send({ email: userEmail, password })
+        .expect(200);
+      return login.body.token as string;
+    };
 
-    const other = await request(app.getHttpServer())
-      .post("/auth/register")
-      .send({ email: otherEmail, password })
-      .expect(201);
-    otherToken = other.body.token;
+    ownerToken = await registerAndLogin(ownerEmail);
+    otherToken = await registerAndLogin(otherEmail);
 
     const participant = await testPrisma.participant.create({
       data: {
