@@ -97,8 +97,7 @@ export default function ParticipantDetailPage() {
             <h1 className="text-3xl font-bold text-gray-900">
               {participant.data.name}
             </h1>
-            <p className="text-gray-600 mt-1">{participant.data.email}</p>
-            {participant.data.surname ? <p className="text-gray-600">{participant.data.surname}</p> : null}
+            <p className="text-gray-600 mt-1">{participant.data.role}</p>
           </div>
         </div>
 

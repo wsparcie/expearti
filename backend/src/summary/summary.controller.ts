@@ -98,12 +98,11 @@ export class SummaryController {
 
     const lines: string[] = [];
     lines.push("Per person");
-    lines.push("Participant,Email,Total spent,Expenses");
+    lines.push("Participant,Total spent,Expenses");
     for (const person of summary.participantExpenses) {
       lines.push(
         [
-          csvCell(`${person.name} ${person.surname}`),
-          csvCell(person.email),
+          csvCell(person.name),
           csvCell(person.totalSpent.toFixed(2)),
           csvCell(person.expenseCount),
         ].join(","),

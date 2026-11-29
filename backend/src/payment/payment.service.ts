@@ -78,7 +78,7 @@ export class PaymentService {
       ? { isArchived: false }
       : {
           isArchived: false,
-          trip: { participants: { some: { email: user.email } } },
+          trip: { participants: { some: { user: { some: { email: user.email } } } } },
         };
     const payments = await this.databaseService.payment.findMany({
       where,

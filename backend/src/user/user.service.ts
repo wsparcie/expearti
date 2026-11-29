@@ -1,4 +1,4 @@
-import { ParticipantSex, Role, User } from "@prisma/client";
+import { Role, User } from "@prisma/client";
 import { hash } from "bcrypt";
 
 import {
@@ -187,10 +187,12 @@ export class UserService {
     if (user === null) {
       throw new NotFoundException(`User ${email} not found`);
     }
-    const participantEmail = user.participantId ?? user.email;
-    const participant = await this.database.participant.findUnique({
-      where: { email: participantEmail },
-    });
+    const participant =
+      user.participantId === null
+        ? null
+        : await this.database.participant.findUnique({
+            where: { id: user.participantId },
+          });
 
     const trips =
       participant === null
@@ -235,18 +237,14 @@ export class UserService {
     if (user === null) {
       throw new NotFoundException(`User ${email} not found`);
     }
-    const participantEmail = user.participantId;
+    const { participantId } = user;
     await this.database.user.delete({ where: { email } });
-    if (participantEmail !== null) {
+    if (participantId !== null) {
       await this.database.participant.update({
-        where: { email: participantEmail },
+        where: { id: participantId },
         data: {
           name: "Deleted",
-          surname: "Participant",
-          email: null,
-          phone: null,
           note: null,
-          sex: ParticipantSex.OTHER,
           isArchived: true,
         },
       });

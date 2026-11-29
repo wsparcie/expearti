@@ -186,7 +186,7 @@ export default function ExpensesPage() {
         (p) => p.id === expense.participantId
       )
       participantName = participant
-        ? `${participant.name} ${participant.surname}`
+        ? participant.name
         : undefined
     }
 
@@ -403,7 +403,7 @@ export default function ExpensesPage() {
                     <option value="">Select a participant</option>
                     {participantsData.map((participant) => (
                       <option key={participant.id} value={participant.id}>
-                        {participant.name} {participant.surname}
+                        {participant.name}
                       </option>
                     ))}
                   </select>
@@ -417,7 +417,7 @@ export default function ExpensesPage() {
                   onChange={(e) =>
                     { setFormData({ ...formData, note: e.target.value }); }
                   }
-                  placeholder="Additional details about this expense..."
+                  placeholder="Additional details (do not enter personal data)"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   rows={3}
                 />

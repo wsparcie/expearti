@@ -1,4 +1,4 @@
-import { ParticipantRole, ParticipantSex, Role } from "@prisma/client";
+import { ParticipantRole, Role } from "@prisma/client";
 
 import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -80,17 +80,13 @@ describe("ParticipantController", () => {
     it("should call service create method", async () => {
       const createParticipantDto: CreateParticipantDto = {
         name: "Adam",
-        surname: "Nowak",
         role: ParticipantRole.PARTICIPANT,
         email: "adam.nowak@imejl.pl",
-        phone: "123456789",
-        isAdult: true,
-        sex: ParticipantSex.MALE,
         note: "uczestnik",
         tripsIds: [1],
         expensesIds: [1],
       };
-      const mockResult = { id: 1, name: "Adam", surname: "Nowak" };
+      const mockResult = { id: 1, name: "Adam" };
       mockParticipantService.create.mockResolvedValue(mockResult);
       const result = await controller.create(request, createParticipantDto);
       expect(mockParticipantService.create).toHaveBeenCalledWith(
@@ -103,7 +99,7 @@ describe("ParticipantController", () => {
 
   describe("findAll", () => {
     it("should call service findAll method", async () => {
-      const mockResult = [{ id: 1, name: "Adam", surname: "Nowak" }];
+      const mockResult = [{ id: 1, name: "Adam" }];
       mockParticipantService.findAll.mockResolvedValue(mockResult);
       const result = await controller.findAll(request);
       expect(mockParticipantService.findAll).toHaveBeenCalledWith(
@@ -121,7 +117,7 @@ describe("ParticipantController", () => {
 
   describe("findOne", () => {
     it("should call service findOne method", async () => {
-      const mockResult = { id: 1, name: "Adam", surname: "Nowak" };
+      const mockResult = { id: 1, name: "Adam" };
       mockParticipantService.findOne.mockResolvedValue(mockResult);
       const result = await controller.findOne(request, 1);
       expect(mockParticipantService.findOne).toHaveBeenCalledWith(
@@ -153,7 +149,7 @@ describe("ParticipantController", () => {
 
   describe("remove", () => {
     it("should call service remove method", async () => {
-      const mockResult = { id: 1, name: "Adam", surname: "Nowak" };
+      const mockResult = { id: 1, name: "Adam" };
       mockParticipantService.remove.mockResolvedValue(mockResult);
       const result = await controller.remove(request, 1);
       expect(mockParticipantService.remove).toHaveBeenCalledWith(

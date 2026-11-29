@@ -41,8 +41,9 @@ export default function Terms() {
       <Section title="Your account">
         <p>
           Keep your credentials secure and provide accurate information. You are
-          responsible for activity under your account and for having a lawful
-          basis to add other people&apos;s details as participants.
+          responsible for activity under your account and for not entering
+          personal data about other people: participants should be identified by
+          a nickname only.
         </p>
       </Section>
 
