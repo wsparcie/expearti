@@ -74,14 +74,25 @@ describe("UserController", () => {
   });
 
   describe("findOne", () => {
-    it("should call service findOneMetadata method", async () => {
+    const self = { user: { email: "test@example.com", role: Role.USER } } as never;
+    it("returns the user's own metadata", async () => {
       const mockResult = { email: "test@example.com", username: "test" };
       mockUserService.findOneMetadata.mockResolvedValue(mockResult);
-      const result = await controller.findOne("test@example.com");
-      expect(mockUserService.findOneMetadata).toHaveBeenCalledWith(
-        "test@example.com",
-      );
+      const result = await controller.findOne("test@example.com", self);
       expect(result).toBe(mockResult);
+    });
+    it("hides other users from non-admins with a 404", async () => {
+      await expect(
+        controller.findOne("other@example.com", self),
+      ).rejects.toThrow("User not found");
+      expect(mockUserService.findOneMetadata).not.toHaveBeenCalled();
+    });
+    it("returns the same 404 for unknown users when admin", async () => {
+      mockUserService.findOneMetadata.mockRejectedValue(new Error("x"));
+      const admin = { user: { email: "a@example.com", role: Role.ADMIN } } as never;
+      await expect(controller.findOne("nope@example.com", admin)).rejects.toThrow(
+        "User not found",
+      );
     });
   });
 
