@@ -712,7 +712,7 @@ async function seedDemoData() {
     }),
   ]);
 
-  const password = await hash("haslo", 10);
+  const password = await hash(demoPassword(), 10);
   await Promise.all([
     prisma.user.create({
       data: {
@@ -771,6 +771,14 @@ async function seedDemoData() {
   ]);
 
   console.log("Demo data seeded.");
+}
+
+function demoPassword(): string {
+  const value = process.env.SEED_DEMO_PASSWORD;
+  if (value === undefined || value.length < 8) {
+    throw new Error("SEED_DEMO_PASSWORD (min 8 chars) is required for demo data.");
+  }
+  return value;
 }
 
 async function main() {

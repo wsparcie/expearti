@@ -7,6 +7,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   Patch,
   Request,
@@ -123,8 +124,20 @@ export class UserController {
     status: 404,
     description: "User not found",
   })
-  async findOne(@Param("email") email: string): Promise<UserMetadata> {
-    return this.userService.findOneMetadata(email);
+  async findOne(
+    @Param("email") email: string,
+    @Request() request: { user: UserMetadata },
+  ): Promise<UserMetadata> {
+    const isSelf = request.user.email === email;
+    if (!isSelf && request.user.role !== Role.ADMIN) {
+      // Same response whether or not the user exists (no enumeration).
+      throw new NotFoundException("User not found");
+    }
+    try {
+      return await this.userService.findOneMetadata(email);
+    } catch {
+      throw new NotFoundException("User not found");
+    }
   }
 
   @Patch(":email")
