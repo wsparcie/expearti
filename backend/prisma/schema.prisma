@@ -165,7 +165,6 @@ model TripInvitation {
 model Participant {
   id           Int             @id @default(autoincrement())
   name         String          @db.VarChar(100)
-  isAdult      Boolean         @default(true)
   role         ParticipantRole
   note         String?         @db.Text
   createdBy    String?         @db.VarChar(200)
