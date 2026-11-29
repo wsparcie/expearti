@@ -81,7 +81,6 @@ describe("ParticipantController", () => {
       const createParticipantDto: CreateParticipantDto = {
         name: "Adam",
         role: ParticipantRole.PARTICIPANT,
-        email: "adam.nowak@imejl.pl",
         note: "uczestnik",
         tripsIds: [1],
         expensesIds: [1],
