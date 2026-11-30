@@ -78,6 +78,9 @@ export function Footer() {
             </ul>
           </div>
         </div>
+        <p className="mt-6 text-center text-xs text-gray-500">
+          Beta version. A student and hobby project with no uptime or continuity guarantees. Data may be deleted and features changed without notice.
+        </p>
       </div>
     </footer>
   )
