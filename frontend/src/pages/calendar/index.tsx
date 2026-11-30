@@ -392,7 +392,7 @@ export default function CalendarPage() {
                               {event.description}
                             </p> : null}
                           <p className="text-xs text-gray-400 mt-0.5">
-                            {new Date(event.startDate).toLocaleDateString()} –{' '}
+                            {new Date(event.startDate).toLocaleDateString()} -{' '}
                             {new Date(event.endDate).toLocaleDateString()}
                           </p>
                         </div>

@@ -25,7 +25,7 @@ const features = [
     icon: Users,
     title: 'Easy invites',
     description:
-      'Bring the whole group in with an invite link or email — no more retyping names and emails.',
+      'Bring the whole group in with an invite link or email, so there is no retyping retyping names and emails.',
   },
   {
     icon: FileSpreadsheet,
@@ -60,7 +60,7 @@ export default function LandingPage() {
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-lg text-indigo-50">
             Expearti (Budżetownik) keeps every trip&apos;s expenses in one place
-            — in any currency — and tells you exactly who owes whom when it&apos;s
+            (in any currency) and tells you exactly who owes whom when it&apos;s
             time to settle up.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">

@@ -81,6 +81,6 @@ Only after A/B are verified:
 2. `real_ip` from `CF-Connecting-IP` at the proxy; keep `app.set('trust proxy')`
    and the throttler's CF handling.
 3. Cloudflare Access in front of any admin paths (see the semicolon-bypass
-   section above — scope it to the whole host/prefix, not sub-paths).
+   section above, scope it to the whole host/prefix, not sub-paths).
 4. Run an outside smoke test (login, create trip, add expense, settlement, export,
    `/health`) and a pentest against a **backed-up** database.
