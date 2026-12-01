@@ -6,13 +6,21 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatCurrency(amount: number | string | null | undefined) {
-  if (amount === null || amount === undefined) {return '$0.00'}
-  const numberAmount = typeof amount === 'string' ? Number.parseFloat(amount) : amount
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(numberAmount)
+export function formatCurrency(
+  amount: number | string | null | undefined,
+  currency = 'PLN'
+) {
+  const numberAmount =
+    typeof amount === 'string' ? Number.parseFloat(amount) : (amount ?? 0)
+  const value = Number.isFinite(numberAmount) ? numberAmount : 0
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+    }).format(value)
+  } catch {
+    return `${value.toFixed(2)} ${currency}`
+  }
 }
 
 export function formatDate(date: string) {
