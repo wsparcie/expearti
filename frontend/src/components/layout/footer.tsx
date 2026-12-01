@@ -11,7 +11,7 @@ export function Footer() {
               platform.
             </p>
             <p className="text-sm text-gray-500">
-              © 2025 ExpeArti. All rights reserved.
+              © {new Date().getFullYear()} ExpeArti. All rights reserved.
             </p>
           </div>
           <div className="flex items-center space-x-6 mt-4 md:mt-0">
