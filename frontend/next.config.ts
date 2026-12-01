@@ -4,7 +4,7 @@ const isDevelopment = process.env.NODE_ENV !== 'production'
 
 const scriptSource = isDevelopment
   ? "'self' 'unsafe-eval' 'unsafe-inline'"
-  : "'self' 'unsafe-inline'"
+  : "'self'"
 
 const contentSecurityPolicy = [
   "default-src 'self'",
