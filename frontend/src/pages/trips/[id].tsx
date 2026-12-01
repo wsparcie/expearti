@@ -108,7 +108,7 @@ export default function TripDetailPage() {
     )
   }
 
-  if (tripError || !trip?.data) {
+  if (tripError || !trip) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -133,9 +133,9 @@ export default function TripDetailPage() {
     ) || 0
 
   const availableParticipants =
-    allParticipants?.data?.filter(
+    allParticipants?.filter(
       (p: Participant) =>
-        !participants?.data?.some((tp: Participant) => tp.id === p.id)
+        !participants?.some((tp: Participant) => tp.id === p.id)
     ) || []
 
   return (
@@ -151,13 +151,14 @@ export default function TripDetailPage() {
           </Button>
           <div>
             <h1 className="text-3xl font-bold text-gray-900">
-              {trip.data.name}
+              {trip.title}
             </h1>
-            <p className="text-gray-600 mt-1">
-              {formatDate(trip.data.startDate)} -{' '}
-              {formatDate(trip.data.endDate)}
-            </p>
-            {trip.data.description ? <p className="text-gray-600 mt-2">{trip.data.description}</p> : null}
+            {trip.startDate && trip.endDate ? (
+              <p className="text-gray-600 mt-1">
+                {formatDate(trip.startDate)} - {formatDate(trip.endDate)}
+              </p>
+            ) : null}
+            {trip.note ? <p className="text-gray-600 mt-2">{trip.note}</p> : null}
           </div>
         </div>
 
@@ -171,7 +172,7 @@ export default function TripDetailPage() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-gray-900">
-                {participants?.data?.length || 0}
+                {participants?.length || 0}
               </div>
             </CardContent>
           </Card>
@@ -210,7 +211,7 @@ export default function TripDetailPage() {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Users size={20} className="text-blue-500" />
-                Participants ({participants?.data?.length || 0})
+                Participants ({participants?.length || 0})
               </CardTitle>
               <Button
                 size="sm"
@@ -266,7 +267,7 @@ export default function TripDetailPage() {
                   )}
                 </div> : null}
 
-              {participants?.data?.length === 0 ? (
+              {participants?.length === 0 ? (
                 <div className="text-center py-6">
                   <Users className="h-10 w-10 text-gray-300 mx-auto mb-2" />
                   <p className="text-gray-500">No participants yet</p>
@@ -281,7 +282,7 @@ export default function TripDetailPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {participants?.data?.map((participant: Participant) => (
+                  {participants?.map((participant: Participant) => (
                     <div
                       key={participant.id}
                       className="flex items-center justify-between border border-gray-200 rounded-lg p-3 bg-white"
