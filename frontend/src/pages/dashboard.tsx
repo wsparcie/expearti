@@ -9,7 +9,7 @@ import {
   recommendationApi,
   enumUtils,
 } from '@/lib/api'
-import { formatDate } from '@/lib/utils'
+import { formatDate, formatCurrency } from '@/lib/utils'
 import { useAuth } from '@/components/contexts/AuthContext'
 
 interface TripStats {
@@ -198,7 +198,7 @@ export default function Dashboard() {
                       <label className="text-xs text-gray-500 uppercase">
                         Budget Left
                       </label>
-                      <div className="text-sm">{tripStats.budgetLeft} PLN</div>
+                      <div className="text-sm">{formatCurrency(tripStats.budgetLeft)}</div>
                     </div>
                     <div className="grid grid-cols-2">
                       <label className="text-xs text-gray-500 uppercase">
@@ -307,7 +307,7 @@ export default function Dashboard() {
                     <div className="flex justify-between items-start mb-2">
                       <div className="text-sm font-medium">{expense.title}</div>
                       <div className="text-sm font-bold">
-                        {expense.amount} PLN
+                        {formatCurrency(expense.amount, expense.currency)}
                       </div>
                     </div>
                     <div className="text-xs text-gray-500 space-y-1">

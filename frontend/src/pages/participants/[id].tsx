@@ -213,7 +213,7 @@ export default function ParticipantDetailPage() {
                           {expense.title}
                         </h4>
                         <span className="font-semibold text-gray-900">
-                          {formatCurrency(expense.amount)}
+                          {formatCurrency(expense.amount, expense.currency)}
                         </span>
                       </div>
                       {expense.note ? <p className="text-sm text-gray-600 mt-1">
