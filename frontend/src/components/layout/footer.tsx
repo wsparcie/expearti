@@ -16,12 +16,6 @@ export function Footer() {
           </div>
           <div className="flex items-center space-x-6 mt-4 md:mt-0">
             <span className="text-xs text-gray-400">Version 0.1.0</span>
-            <div className="flex items-center space-x-2">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-              <span className="text-xs text-gray-500">
-                All systems operational
-              </span>
-            </div>
           </div>
           <div>
             <h4 className="font-semibold mb-4">Support</h4>
@@ -78,6 +72,9 @@ export function Footer() {
             </ul>
           </div>
         </div>
+        <p className="mt-6 text-center text-xs text-gray-500">
+          Beta version. A student and hobby project with no uptime or continuity guarantees. Data may be deleted and features changed without notice.
+        </p>
       </div>
     </footer>
   )

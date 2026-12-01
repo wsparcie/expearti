@@ -232,7 +232,7 @@ export default function ExpensesPage() {
           {ratesStatus.updatedAt === null
             ? 'Exchange rates are not available yet'
             : `Exchange rates from ${formatDate(ratesStatus.updatedAt)}${
-                ratesStatus.stale ? ' — may be out of date' : ''
+                ratesStatus.stale ? ', may be out of date' : ''
               }`}
         </div> : null}
 
