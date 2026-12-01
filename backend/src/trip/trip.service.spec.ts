@@ -20,6 +20,8 @@ const mockDatabaseService = {
     update: jest.fn(),
     delete: jest.fn(),
   },
+  user: { findUnique: jest.fn() },
+  participant: { create: jest.fn() },
 };
 
 const mockOwnershipService = {
@@ -69,6 +71,41 @@ describe("TripService", () => {
   });
 
   describe("create", () => {
+    it("adds the creator as an organizer participant", async () => {
+      const regular: UserMetadata = {
+        ...adminUser,
+        email: "u@imejl.pl",
+        role: Role.USER,
+      };
+      mockDatabaseService.user.findUnique.mockResolvedValue({
+        participantId: null,
+        username: "u",
+      });
+      mockDatabaseService.participant.create.mockResolvedValue({ id: 42 });
+      mockDatabaseService.trip.create.mockResolvedValue({ id: 1 });
+      await service.create(
+        {
+          title: "T",
+          category: TripCategory.LEISURE,
+          destination: "D",
+          budget: 1,
+        } as CreateTripDto,
+        regular,
+      );
+      expect(mockDatabaseService.participant.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ role: "ORGANIZER" }),
+        }),
+      );
+      expect(mockDatabaseService.trip.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            participants: { connect: [{ id: 42 }] },
+          }),
+        }),
+      );
+    });
+
     it("should create a trip", async () => {
       const createTripDto: CreateTripDto = {
         title: "Wakacje letnie",
