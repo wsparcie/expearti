@@ -293,7 +293,7 @@ export default function CalendarPage() {
                   <h3 className="font-semibold text-sm">
                     {editingId ? 'Edit Event' : 'New Event'}
                   </h3>
-                  <button onClick={closeForm}>
+                  <button aria-label="Close" onClick={closeForm}>
                     <X className="h-4 w-4 text-gray-400 hover:text-gray-600" />
                   </button>
                 </div>
@@ -397,13 +397,13 @@ export default function CalendarPage() {
                           </p>
                         </div>
                         <div className="flex gap-1 shrink-0">
-                          <button
+                          <button aria-label="Edit event"
                             onClick={() => { startEdit(event); }}
                             className="text-gray-400 hover:text-indigo-600 transition-colors"
                           >
                             <Edit className="h-3.5 w-3.5" />
                           </button>
-                          <button
+                          <button aria-label="Delete event"
                             onClick={() => { deleteMutation.mutate(event.id); }}
                             className="text-gray-400 hover:text-red-500 transition-colors"
                           >

@@ -253,7 +253,7 @@ export default function PlanWithAIPage() {
                         {r.description}
                       </p> : null}
                   </div>
-                  {isAdmin ? <button
+                  {isAdmin ? <button aria-label="Delete"
                     onClick={() => { deleteMutation.mutate(r.id); }}
                     className="text-gray-400 hover:text-red-500 transition-colors ml-4 shrink-0"
                   >

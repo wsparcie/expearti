@@ -298,7 +298,7 @@ export default function TripDetailPage() {
                             View
                           </Button>
                         </Link>
-                        <Button
+                        <Button aria-label="Remove participant from trip"
                           size="sm"
                           variant="destructive"
                           onClick={() => { setParticipantToRemove(participant.id); }}
