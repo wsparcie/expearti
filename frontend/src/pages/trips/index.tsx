@@ -171,7 +171,7 @@ export default function TripsPage() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               {editingId ? 'Edit Trip' : 'Create New Trip'}
-              <Button variant="ghost" size="sm" onClick={cancelEdit}>
+              <Button aria-label="Close" variant="ghost" size="sm" onClick={cancelEdit}>
                 <X className="h-4 w-4" />
               </Button>
             </CardTitle>
@@ -404,14 +404,14 @@ export default function TripsPage() {
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <Button
+                    <Button aria-label="Edit trip"
                       size="sm"
                       variant="outline"
                       onClick={() => { startEdit(trip); }}
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Delete trip"
                       size="sm"
                       variant="outline"
                       onClick={() => { deleteMutation.mutate(trip.id); }}

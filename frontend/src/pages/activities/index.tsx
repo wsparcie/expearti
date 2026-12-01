@@ -368,7 +368,7 @@ export default function ActivitiesPage() {
                 </div>
                 <div>
                   <label
-                    htmlFor="participantId"
+                    htmlFor="participantsIds"
                     className="block text-sm font-medium mb-1"
                   >
                     Participant
@@ -391,6 +391,14 @@ export default function ActivitiesPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="expensesIds"
+                    className="block text-sm font-medium mb-1"
+                  >
+                    Expense
+                  </label>
                   <select
                     id="expensesIds"
                     value={formData.expensesIds[0] || ''}
@@ -428,14 +436,14 @@ export default function ActivitiesPage() {
               <CardTitle className="flex items-center justify-between">
                 <span>{activity.name}</span>
                 <div className="flex gap-1">
-                  <Button
+                  <Button aria-label="Edit activity"
                     size="sm"
                     variant="outline"
                     onClick={() => { startEdit(activity); }}
                   >
                     <Edit size={14} />
                   </Button>
-                  <Button
+                  <Button aria-label="Delete activity"
                     size="sm"
                     variant="destructive"
                     onClick={() => { deleteMutation.mutate(activity.id); }}
