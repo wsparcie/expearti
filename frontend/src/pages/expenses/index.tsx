@@ -21,17 +21,26 @@ import { Input } from '@/components/ui/input'
 import { Plus, Edit, Trash2, Receipt, Loader2, X } from 'lucide-react'
 import { formatDate, formatCurrency } from '@/lib/utils'
 
+function errorMessage(error: unknown): string {
+  const message = (error as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message
+  if (Array.isArray(message)) {return message.join(', ')}
+  return message ?? 'The expense could not be saved. Try again later.'
+}
+
+const CURRENCIES = ['PLN', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'SEK', 'NOK', 'DKK', 'HUF', 'RON', 'JPY', 'CAD', 'AUD']
+
 export default function ExpensesPage() {
   const router = useRouter()
   const { trip: tripIdParameter } = router.query
 
   const [isCreating, setIsCreating] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [formData, setFormData] = useState<CreateExpenseDto>({
     title: '',
     amount: 0,
     category: ExpenseCategory.OTHER,
-    currency: 'USD',
+    currency: 'PLN',
     quantity: 1,
     recipientName: '',
     recipientIban: '',
@@ -79,6 +88,7 @@ export default function ExpensesPage() {
     },
     onError: (error) => {
       console.error('Failed to create expense:', error)
+      setFormError(errorMessage(error))
     },
   })
 
@@ -95,6 +105,7 @@ export default function ExpensesPage() {
     },
     onError: (error) => {
       console.error('Failed to update expense:', error)
+      setFormError(errorMessage(error))
     },
   })
 
@@ -109,11 +120,12 @@ export default function ExpensesPage() {
   })
 
   const resetForm = () => {
+    setFormError(null)
     setFormData({
       title: '',
       amount: 0,
       category: ExpenseCategory.OTHER,
-      currency: 'USD',
+      currency: 'PLN',
       quantity: 1,
       recipientName: '',
       recipientIban: '',
@@ -129,6 +141,11 @@ export default function ExpensesPage() {
     if (!formData.title.trim() || (formData.amount || 0) <= 0) {
       return
     }
+    if (!formData.tripId) {
+      setFormError('Choose the trip this expense belongs to.')
+      return
+    }
+    setFormError(null)
 
     const submitData = {
       ...formData,
@@ -307,14 +324,22 @@ export default function ExpensesPage() {
                   <label className="block text-sm font-medium mb-1">
                     Currency
                   </label>
-                  <Input
+                  <select
                     value={formData.currency}
                     onChange={(e) =>
                       { setFormData({ ...formData, currency: e.target.value }); }
                     }
-                    placeholder="USD"
-                    maxLength={3}
-                  />
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                  >
+                    {(CURRENCIES.includes(formData.currency)
+                      ? CURRENCIES
+                      : [formData.currency, ...CURRENCIES]
+                    ).map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">
@@ -375,6 +400,7 @@ export default function ExpensesPage() {
                       }); }
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    required
                   >
                     <option value="">Select a trip</option>
                     {tripsData.map((trip) => (
@@ -422,6 +448,12 @@ export default function ExpensesPage() {
                   rows={3}
                 />
               </div>
+
+              {formError ? (
+                <p role="alert" className="text-sm text-red-600">
+                  {formError}
+                </p>
+              ) : null}
 
               <div className="flex gap-2">
                 <Button
