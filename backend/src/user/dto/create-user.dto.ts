@@ -31,7 +31,7 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   @MaxLength(255)
-  @Validate(NicePassword)
+  @NicePassword()
   password: string;
 
   @ApiPropertyOptional()
