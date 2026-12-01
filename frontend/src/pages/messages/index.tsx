@@ -197,7 +197,7 @@ export default function MessagesPage() {
                   </div>
                 </div>
                 {messages.length > 0 && (
-                  <button
+                  <button aria-label="Delete message"
                     onClick={clearChat}
                     className="text-gray-400 hover:text-red-500 transition-colors p-1"
                     title="Clear conversation"
