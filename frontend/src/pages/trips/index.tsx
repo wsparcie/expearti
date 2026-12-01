@@ -379,11 +379,19 @@ export default function TripsPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {tripsData.map((trip) => {
           const duration = calculateTripDuration(trip.startDate, trip.endDate)
+          const expenseCurrencies = new Set(
+            trip.expenses?.map((expense) => expense.currency)
+          )
+          const spentCurrency =
+            expenseCurrencies.size === 1 ? [...expenseCurrencies][0] : null
           const totalExpenses =
-            trip.expenses?.reduce(
-              (sum, expense) => sum + (expense.amount || 0),
-              0
-            ) || 0
+            spentCurrency === null
+              ? 0
+              : (trip.expenses?.reduce(
+                  (sum, expense) =>
+                    sum + Number.parseFloat(String(expense.amount ?? 0)),
+                  0
+                ) ?? 0)
 
           return (
             <Card key={trip.id} className="hover:shadow-md transition-shadow">
@@ -435,7 +443,7 @@ export default function TripsPage() {
                       <Receipt className="h-4 w-4 text-gray-400" />
                       <span>
                         {totalExpenses > 0 &&
-                          `Spent: ${formatCurrency(totalExpenses)}`}
+                          `Spent: ${formatCurrency(totalExpenses, spentCurrency ?? undefined)}`}
                         {trip.budget && totalExpenses > 0 ? ' / ' : null}
                         {trip.budget ? `Budget: ${formatCurrency(trip.budget)}` : null}
                       </span>
