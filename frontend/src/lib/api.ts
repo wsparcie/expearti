@@ -781,10 +781,16 @@ api.interceptors.response.use(
 
     console.error('API Error:', error.response?.data || error.message)
 
-    if (status === 401 && !url.includes('/users/me')) {
+    if (
+      status === 401 &&
+      !url.includes('/users/me') &&
+      !url.includes('/auth/')
+    ) {
+      const publicPaths = ['/', '/privacy', '/terms', '/cookies']
       if (
         typeof window !== 'undefined' &&
-        window.location.pathname !== '/auth/login'
+        !publicPaths.includes(window.location.pathname) &&
+        !window.location.pathname.startsWith('/auth/')
       ) {
         window.location.href = '/auth/login'
       }
