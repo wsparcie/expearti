@@ -325,7 +325,7 @@ export default function NewsPage() {
                         {item.content}
                       </p>
                     </div>
-                    {isAdmin ? <button
+                    {isAdmin ? <button aria-label="Delete news item"
                       onClick={() => { deleteMutation.mutate(item.id); }}
                       className="text-gray-400 hover:text-red-500 shrink-0"
                     >

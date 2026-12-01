@@ -209,7 +209,7 @@ export default function MapPage() {
                   >
                     Save
                   </Button>
-                  <Button
+                  <Button aria-label="Close"
                     size="sm"
                     variant="outline"
                     onClick={() => { setShowAddForm(false); }}
@@ -262,7 +262,7 @@ export default function MapPage() {
                         {Number(loc.longitude).toFixed(4)}
                       </p>
                     </div>
-                    <button
+                    <button aria-label="Delete"
                       onClick={(e) => {
                         e.stopPropagation()
                         deleteMutation.mutate(loc.id)

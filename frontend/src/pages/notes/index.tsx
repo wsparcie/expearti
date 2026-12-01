@@ -168,7 +168,7 @@ export default function NotesPage() {
               <div className="flex items-start justify-between">
                 <CardTitle className="text-base">{note.title}</CardTitle>
                 <div className="flex gap-1 ml-2 shrink-0">
-                  <Button
+                  <Button aria-label="Edit note"
                     variant="outline"
                     size="sm"
                     onClick={() => { startEdit(note); }}
@@ -176,7 +176,7 @@ export default function NotesPage() {
                   >
                     <Edit size={14} />
                   </Button>
-                  <Button
+                  <Button aria-label="Delete note"
                     variant="outline"
                     size="sm"
                     onClick={() => { deleteMutation.mutate(note.id); }}
