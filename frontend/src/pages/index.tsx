@@ -25,7 +25,7 @@ const features = [
     icon: Users,
     title: 'Easy invites',
     description:
-      'Bring the whole group in with an invite link or email, so there is no retyping retyping names and emails.',
+      'Bring the whole group in with an invite link or email, so nobody has to retype names and emails.',
   },
   {
     icon: FileSpreadsheet,
