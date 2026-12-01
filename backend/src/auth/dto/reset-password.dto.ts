@@ -2,7 +2,6 @@ import {
   IsNotEmpty,
   IsString,
   MaxLength,
-  Validate,
 } from "class-validator";
 
 import { ApiProperty } from "@nestjs/swagger";
@@ -17,7 +16,7 @@ export class ResetPasswordDto {
   token: string;
 
   @ApiProperty()
-  @Validate(NicePassword)
+  @NicePassword()
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
