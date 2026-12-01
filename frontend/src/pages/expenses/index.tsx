@@ -486,7 +486,7 @@ export default function ExpensesPage() {
                       {expense.title}
                     </div>
                     <div className="text-lg font-bold text-green-600 mt-1">
-                      {formatCurrency(expense.amount)}
+                      {formatCurrency(expense.amount, expense.currency)}
                     </div>
                   </div>
                   <div className="flex gap-2">

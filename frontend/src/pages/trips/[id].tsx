@@ -390,7 +390,7 @@ export default function TripDetailPage() {
                           {expense.title}
                         </h4>
                         <span className="font-semibold text-gray-900">
-                          {formatCurrency(expense.amount)}
+                          {formatCurrency(expense.amount, expense.currency)}
                         </span>
                       </div>
                       {expense.note ? <p className="text-sm text-gray-600 mt-1">
@@ -415,7 +415,7 @@ export default function TripDetailPage() {
                 <div className="space-y-4">
                   <div>
                     <p className="text-sm text-gray-500 mb-2">
-                      Total: {formatCurrency(summary.totalExpenses)} PLN
+                      Total: {formatCurrency(summary.totalExpenses)}
                     </p>
                     {summary.participantExpenses.map((person) => (
                       <div
