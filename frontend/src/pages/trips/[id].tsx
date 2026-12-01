@@ -125,13 +125,6 @@ export default function TripDetailPage() {
     )
   }
 
-  const totalExpenses =
-    expenses?.data?.reduce(
-      (sum: number, expense: Expense) =>
-        sum + Number.parseFloat(String(expense.amount)),
-      0
-    ) || 0
-
   const availableParticipants =
     allParticipants?.filter(
       (p: Participant) =>
@@ -200,7 +193,7 @@ export default function TripDetailPage() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-gray-900">
-                {formatCurrency(totalExpenses)}
+                {summary ? formatCurrency(summary.totalExpenses) : '...'}
               </div>
             </CardContent>
           </Card>
