@@ -1,4 +1,7 @@
-import { PartialType } from '@nestjs/swagger';
-import { CreateRecommendationDto } from './create-recommendation.dto';
+import { PartialType } from "@nestjs/swagger";
 
-export class UpdateRecommendationDto extends PartialType(CreateRecommendationDto) {}
+import { CreateRecommendationDto } from "./create-recommendation.dto";
+
+export class UpdateRecommendationDto extends PartialType(
+  CreateRecommendationDto,
+) {}
