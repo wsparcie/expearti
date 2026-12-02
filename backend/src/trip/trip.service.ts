@@ -1,4 +1,4 @@
-import { Prisma, Role } from "@prisma/client";
+import { ParticipantRole, Prisma, Role } from "@prisma/client";
 
 import { Injectable, NotFoundException } from "@nestjs/common";
 
@@ -23,6 +23,34 @@ export class TripService {
     private ownership: OwnershipService,
   ) {}
 
+  private async ensureCreatorParticipant(
+    user: UserMetadata,
+  ): Promise<number | null> {
+    if (user.role === Role.ADMIN || user.role === Role.TRIPCOORD) {
+      return null;
+    }
+    const account = await this.database.user.findUnique({
+      where: { email: user.email },
+      select: { participantId: true, username: true },
+    });
+    if (account === null) {
+      return null;
+    }
+    if (account.participantId !== null) {
+      return account.participantId;
+    }
+    const participant = await this.database.participant.create({
+      data: {
+        name: account.username ?? "Organizer",
+        role: ParticipantRole.ORGANIZER,
+        createdBy: user.email,
+        user: { connect: { email: user.email } },
+      },
+      select: { id: true },
+    });
+    return participant.id;
+  }
+
   async create(createTripDto: CreateTripDto, user: UserMetadata) {
     const { participantsIds, expensesIds, ...tripData } = createTripDto;
     if (participantsIds !== undefined && participantsIds.length > 0) {
@@ -31,15 +59,21 @@ export class TripService {
     if (expensesIds !== undefined && expensesIds.length > 0) {
       await this.ownership.assertExpensesAccessible(user, expensesIds);
     }
+    const creatorParticipantId = await this.ensureCreatorParticipant(user);
+    const connectIds = [
+      ...new Set([
+        ...(participantsIds ?? []),
+        ...(creatorParticipantId === null ? [] : [creatorParticipantId]),
+      ]),
+    ];
     return this.database.trip.create({
       data: {
         ...tripData,
-        ...(participantsIds !== undefined &&
-          participantsIds.length > 0 && {
-            participants: {
-              connect: participantsIds.map((id) => ({ id })),
-            },
-          }),
+        ...(connectIds.length > 0 && {
+          participants: {
+            connect: connectIds.map((id) => ({ id })),
+          },
+        }),
         ...(expensesIds !== undefined &&
           expensesIds.length > 0 && {
             expenses: {
@@ -54,7 +88,9 @@ export class TripService {
     if (user.role === Role.ADMIN || user.role === Role.TRIPCOORD) {
       return {};
     }
-    return { participants: { some: { user: { some: { email: user.email } } } } };
+    return {
+      participants: { some: { user: { some: { email: user.email } } } },
+    };
   }
 
   async findAll(options: TripOptions | undefined, user: UserMetadata) {

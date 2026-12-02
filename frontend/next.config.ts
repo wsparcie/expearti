@@ -4,7 +4,7 @@ const isDevelopment = process.env.NODE_ENV !== 'production'
 
 const scriptSource = isDevelopment
   ? "'self' 'unsafe-eval' 'unsafe-inline'"
-  : "'self' 'unsafe-inline'"
+  : "'self'"
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -12,7 +12,9 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self' data:",
-  "connect-src 'self' http://localhost:5001 http://127.0.0.1:5001 https:",
+  isDevelopment
+    ? "connect-src 'self' http://localhost:5001 http://127.0.0.1:5001 https:"
+    : "connect-src 'self' https:",
   'frame-src https://www.openstreetmap.org',
   "object-src 'none'",
   "base-uri 'self'",
