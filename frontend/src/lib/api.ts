@@ -733,8 +733,16 @@ export interface CreateRecommendationDto {
 
 export type UpdateRecommendationDto = Partial<CreateRecommendationDto>
 
+export interface SuggestionDto {
+  type: string
+  name: string
+  description: string
+}
+
 export const recommendationApi = {
   getAll: async () => api.get('/recommendation').then((res) => res.data),
+  suggest: async (tripId: number, type: string): Promise<SuggestionDto[]> =>
+    api.post('/recommendation/suggest', { tripId, type }).then((res) => res.data),
   getById: async (id: number) =>
     api.get(`/recommendation/${id}`).then((res) => res.data),
   create: async (data: CreateRecommendationDto) =>

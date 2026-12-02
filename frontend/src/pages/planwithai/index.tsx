@@ -7,7 +7,7 @@ import {
   
   
 } from '@/lib/api'
-import type {Recommendation, CreateRecommendationDto, Trip} from '@/lib/api';
+import type {Recommendation, CreateRecommendationDto, Trip, SuggestionDto} from '@/lib/api';
 import { useAuth } from '@/components/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -99,6 +99,8 @@ export default function PlanWithAIPage() {
     description: '',
   })
   const [showForm, setShowForm] = useState(false)
+  const [tripId, setTripId] = useState<number | null>(null)
+  const [generated, setGenerated] = useState<Record<string, SuggestionDto[]>>({})
 
   const { data: trips = [] } = useQuery<Trip[]>({
     queryKey: ['trips'],
@@ -128,6 +130,14 @@ export default function PlanWithAIPage() {
     },
   })
 
+  const suggestMutation = useMutation({
+    mutationFn: async (vars: { tripId: number; type: string }) =>
+      recommendationApi.suggest(vars.tripId, vars.type),
+    onSuccess: (items, vars) => {
+      setGenerated((previous) => ({ ...previous, [vars.type]: items }))
+    },
+  })
+
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => recommendationApi.delete(id),
     onSuccess: async () =>
@@ -135,7 +145,12 @@ export default function PlanWithAIPage() {
   })
 
   const activeRecs = recommendations.filter((r) => r.type === activeType)
-  const activeTripDestination = trips.find((t) => !t.isArchived)?.destination
+  const openTrips = trips.filter((t) => !t.isArchived)
+  const selectedTrip =
+    openTrips.find((t) => t.id === tripId) ?? openTrips[0] ?? null
+  const activeTripDestination = selectedTrip?.destination
+  const shownSuggestions: SuggestionDto[] =
+    generated[activeType] ?? SUGGESTIONS[activeType] ?? []
 
   const handleAddSuggestion = (s: CreateRecommendationDto) => {
     createMutation.mutate(s)
@@ -271,7 +286,48 @@ export default function PlanWithAIPage() {
             <Wand2 className="h-4 w-4" />
             <span>Suggestions</span>
           </h2>
-          {(SUGGESTIONS[activeType] ?? []).map((s, index) => (
+          {selectedTrip ? (
+            <div className="space-y-2">
+              {openTrips.length > 1 ? (
+                <select
+                  value={selectedTrip.id}
+                  onChange={(e) => {
+                    setTripId(Number(e.target.value))
+                    setGenerated({})
+                  }}
+                  className="w-full rounded border border-gray-300 px-2 py-1 text-sm"
+                >
+                  {openTrips.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={suggestMutation.isPending}
+                onClick={() => {
+                  suggestMutation.mutate({
+                    tripId: selectedTrip.id,
+                    type: activeType,
+                  })
+                }}
+              >
+                <Wand2 className="h-4 w-4 mr-2" />
+                {suggestMutation.isPending
+                  ? 'Thinking…'
+                  : 'Suggest with AI'}
+              </Button>
+              {suggestMutation.isError ? (
+                <p className="text-xs text-red-500">
+                  AI is not available right now, try again in a minute.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {shownSuggestions.map((s, index) => (
             <Card
               key={index}
               className="border-dashed hover:border-indigo-300 transition-colors"
