@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
-import { DatabaseService } from '../database/database.service';
-import { CreateRecommendationDto } from './dto/create-recommendation.dto';
-import { UpdateRecommendationDto } from './dto/update-recommendation.dto';
+import { Injectable } from "@nestjs/common";
+
+import { DatabaseService } from "../database/database.service";
+import { CreateRecommendationDto } from "./dto/create-recommendation.dto";
+import { UpdateRecommendationDto } from "./dto/update-recommendation.dto";
 
 @Injectable()
 export class RecommendationService {
@@ -20,7 +21,10 @@ export class RecommendationService {
   }
 
   async update(id: number, updateDto: UpdateRecommendationDto) {
-    return this.database.recommendation.update({ where: { id }, data: updateDto as any });
+    return this.database.recommendation.update({
+      where: { id },
+      data: updateDto as any,
+    });
   }
 
   async remove(id: number) {
