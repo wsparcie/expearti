@@ -26,7 +26,11 @@ export class NoteService {
     return {
       OR: [
         { createdBy: user.email },
-        { trip: { participants: { some: { user: { some: { email: user.email } } } } } },
+        {
+          trip: {
+            participants: { some: { user: { some: { email: user.email } } } },
+          },
+        },
       ],
     };
   }
@@ -63,7 +67,11 @@ export class NoteService {
   }
 
   async update(id: number, updateDto: UpdateNoteDto, user: UserMetadata) {
-    await this.findOne(id, user);
+    const note = await this.findOne(id, user);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: note.createdBy,
+      tripId: note.tripId,
+    });
     if (updateDto.tripId !== undefined) {
       await this.ownership.assertTripMember(user, updateDto.tripId);
     }
@@ -78,7 +86,11 @@ export class NoteService {
   }
 
   async remove(id: number, user: UserMetadata) {
-    await this.findOne(id, user);
+    const note = await this.findOne(id, user);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: note.createdBy,
+      tripId: note.tripId,
+    });
     return this.database.note.delete({ where: { id } });
   }
 }

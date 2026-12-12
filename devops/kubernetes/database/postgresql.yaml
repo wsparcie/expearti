@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: postgresql
-          image: postgres:13
+          image: postgres:17
           ports:
             - containerPort: 5432
               name: postgresql

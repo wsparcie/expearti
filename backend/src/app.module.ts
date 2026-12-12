@@ -7,10 +7,11 @@ import { ThrottlerModule } from "@nestjs/throttler";
 import { ActivityModule } from "./activity/activity.module";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
+import { AuditModule } from "./audit/audit.module";
 import { AuthModule } from "./auth/auth.module";
 import { CalendarModule } from "./calendar/calendar.module";
-import { RealIpThrottlerGuard } from "./common/throttler.guard";
 import { HealthService } from "./common/health.service";
+import { RealIpThrottlerGuard } from "./common/throttler.guard";
 import { CurrencyModule } from "./currency/currency.module";
 import { DatabaseModule } from "./database/database.module";
 import { EmailModule } from "./email/email.module";
@@ -48,6 +49,7 @@ import { UserModule } from "./user/user.module";
     ]),
     DatabaseModule,
     CurrencyModule,
+    AuditModule,
     ParticipantModule,
     TripModule,
     ExpenseModule,

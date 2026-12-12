@@ -1,19 +1,19 @@
-import { hash, compare } from "bcrypt";
 import { AuthTokenType, Role, User } from "@prisma/client";
+import { compare, hash } from "bcrypt";
 import { createHash, randomBytes } from "node:crypto";
 
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 
+import { AuditService } from "../audit/audit.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import { CreateUserDto } from "../user/dto/create-user.dto";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import { UserMetadata, userToMetadata } from "../user/dto/user-metadata.dto";
 import { UserService } from "../user/user.service";
 import { ResponseDto } from "./dto/response.dto";
 
@@ -21,6 +21,7 @@ interface TokenPayload {
   email: string;
   role: Role;
   type: "access" | "refresh";
+  version: number;
 }
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -33,6 +34,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly database: DatabaseService,
     private readonly emailQueue: EmailQueueService,
+    private readonly audit: AuditService,
   ) {}
 
   private get accessExpiresIn(): string {
@@ -46,29 +48,105 @@ export class AuthService {
   private async generateTokens(
     email: string,
     role: Role,
+    version: number,
+    family?: string,
   ): Promise<ResponseDto> {
     const [token, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
-        { email, role, type: "access" } satisfies TokenPayload,
+        { email, role, type: "access", version } satisfies TokenPayload,
         { subject: email, expiresIn: this.accessExpiresIn },
       ),
       this.jwtService.signAsync(
-        { email, role, type: "refresh" } satisfies TokenPayload,
+        { email, role, type: "refresh", version } satisfies TokenPayload,
         { subject: email, expiresIn: this.refreshExpiresIn },
       ),
     ]);
+    await this.storeRefreshToken(refreshToken, email, family);
     return { token, refreshToken };
+  }
+
+  /**
+   * Persists a hashed record of an issued refresh token so the token can be
+   * rotated on every use and re-use can be detected. `family` groups a chain
+   * of rotations so the whole chain can be revoked on suspected theft.
+   */
+  private async storeRefreshToken(
+    refreshToken: string,
+    email: string,
+    family?: string,
+  ): Promise<void> {
+    const exp = this.jwtService.decode<{ exp?: number } | null>(
+      refreshToken,
+    )?.exp;
+    const expiresAt =
+      exp === undefined
+        ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        : new Date(exp * 1000);
+    await this.database.refreshToken.create({
+      data: {
+        tokenHash: this.hashToken(refreshToken),
+        family: family ?? randomBytes(16).toString("hex"),
+        expiresAt,
+        userId: email,
+      },
+    });
+  }
+
+  private async revokeRefreshTokens(
+    email: string,
+    family?: string,
+  ): Promise<void> {
+    await this.database.refreshToken.updateMany({
+      where: {
+        userId: email,
+        ...(family !== undefined && { family }),
+        revokedAt: null,
+      },
+      data: { revokedAt: new Date() },
+    });
   }
 
   async validateToken(token: string): Promise<UserMetadata> {
     const payload = await this.verify(token, "access");
-    return this.loadUserMetadata(payload.email);
+    const user = await this.loadUser(payload.email);
+    if (user.tokenVersion !== payload.version) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    return userToMetadata(user);
   }
 
   async refresh(refreshToken: string): Promise<ResponseDto> {
     const payload = await this.verify(refreshToken, "refresh");
-    const user = await this.loadUserMetadata(payload.email);
-    return this.generateTokens(user.email, user.role);
+    const user = await this.loadUser(payload.email);
+    if (user.tokenVersion !== payload.version) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    const record = await this.database.refreshToken.findUnique({
+      where: { tokenHash: this.hashToken(refreshToken) },
+    });
+    if (record === null) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    if (record.revokedAt !== null) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    if (record.usedAt !== null) {
+      // A rotated token was presented again: treat it as theft, revoke the
+      // whole rotation chain and every session for the account.
+      await this.revokeRefreshTokens(user.email, record.family);
+      await this.userService.bumpTokenVersion(user.email);
+      throw new UnauthorizedException("Refresh token reuse detected");
+    }
+    await this.database.refreshToken.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    });
+    return this.generateTokens(
+      user.email,
+      user.role,
+      user.tokenVersion,
+      record.family,
+    );
   }
 
   private async verify(
@@ -87,10 +165,10 @@ export class AuthService {
     return payload;
   }
 
-  private async loadUserMetadata(email: string): Promise<UserMetadata> {
-    let user: UserMetadata;
+  private async loadUser(email: string): Promise<User> {
+    let user: User;
     try {
-      user = await this.userService.findOneMetadata(email);
+      user = await this.userService.findOne(email);
     } catch {
       throw new UnauthorizedException("Invalid token: user not found");
     }
@@ -100,10 +178,33 @@ export class AuthService {
     return user;
   }
 
-  async signIn(email: string, password: string): Promise<ResponseDto> {
-    const user = await this.findActiveUser(email);
+  async signIn(
+    email: string,
+    password: string,
+    ip?: string,
+  ): Promise<ResponseDto> {
+    let user: User;
+    try {
+      user = await this.findActiveUser(email);
+    } catch (error) {
+      await this.audit.record({
+        action: "auth.login.failure",
+        actor: email,
+        ip: ip ?? null,
+        metadata: { reason: "unknown_or_archived" },
+      });
+      throw error;
+    }
     const now = new Date();
-    if (user.lockedUntil !== null && user.lockedUntil.getTime() > now.getTime()) {
+    if (
+      user.lockedUntil !== null &&
+      user.lockedUntil.getTime() > now.getTime()
+    ) {
+      await this.audit.record({
+        action: "auth.login.locked",
+        actor: user.email,
+        ip: ip ?? null,
+      });
       throw new UnauthorizedException();
     }
     let passwordMatches: boolean;
@@ -114,15 +215,32 @@ export class AuthService {
     }
     if (!passwordMatches) {
       await this.registerFailedLogin(user, now);
+      await this.audit.record({
+        action: "auth.login.failure",
+        actor: user.email,
+        ip: ip ?? null,
+        metadata: { reason: "bad_password" },
+      });
       throw new UnauthorizedException();
     }
     if (!user.emailVerified) {
+      await this.audit.record({
+        action: "auth.login.failure",
+        actor: user.email,
+        ip: ip ?? null,
+        metadata: { reason: "email_unverified" },
+      });
       throw new UnauthorizedException(
         "Email not verified. Check your inbox for a verification link.",
       );
     }
     await this.userService.recordSuccessfulLogin(user.email);
-    return this.generateTokens(user.email, user.role);
+    await this.audit.record({
+      action: "auth.login.success",
+      actor: user.email,
+      ip: ip ?? null,
+    });
+    return this.generateTokens(user.email, user.role, user.tokenVersion);
   }
 
   private async registerFailedLogin(user: User, now: Date): Promise<void> {
@@ -151,12 +269,15 @@ export class AuthService {
     password: string,
     note?: string,
   ): Promise<{ message: string }> {
-    const existingUser = await this.userService.findOne(email).catch(() => null);
+    // Return the same response whether or not the email is already registered,
+    // so registration cannot be used to enumerate accounts.
+    const message =
+      "Registration successful. Check your email to verify your account.";
+    const existingUser = await this.userService
+      .findOne(email)
+      .catch(() => null);
     if (existingUser != null) {
-      if (existingUser.isArchived) {
-        throw new ConflictException("User with this email is archived");
-      }
-      throw new ConflictException("User with this email exists");
+      return { message };
     }
     const createUserDto: CreateUserDto = {
       email,
@@ -167,12 +288,8 @@ export class AuthService {
     await this.userService.create(createUserDto);
     try {
       await this.sendEmailVerification(email);
-    } catch {
-    }
-    return {
-      message:
-        "Registration successful. Check your email to verify your account.",
-    };
+    } catch {}
+    return { message };
   }
 
   private hashToken(token: string): string {
@@ -246,6 +363,10 @@ export class AuthService {
       where: { email: record.userId },
       data: { emailVerified: true },
     });
+    await this.audit.record({
+      action: "auth.email.verified",
+      actor: record.userId,
+    });
   }
 
   async requestPasswordReset(email: string): Promise<void> {
@@ -274,8 +395,50 @@ export class AuthService {
         password: await hash(newPassword, 10),
         failedLoginAttempts: 0,
         lockedUntil: null,
+        tokenVersion: { increment: 1 },
       },
     });
+    await this.revokeRefreshTokens(record.userId);
+    await this.audit.record({
+      action: "auth.password.reset",
+      actor: record.userId,
+    });
+  }
+
+  /**
+   * Invalidates every access/refresh token issued before this call for the
+   * given account by bumping its token version. Called on logout so that a
+   * stolen token cannot keep working after the user signs out. Tries the
+   * access token first and falls back to the refresh token so an expired
+   * access token does not leave a still-valid refresh token usable.
+   */
+  async revokeSession(
+    accessToken: string | undefined,
+    refreshToken?: string,
+    ip?: string,
+  ): Promise<void> {
+    const candidates = [
+      { token: accessToken, type: "access" as const },
+      { token: refreshToken, type: "refresh" as const },
+    ];
+    for (const candidate of candidates) {
+      if (candidate.token === undefined || candidate.token === "") {
+        continue;
+      }
+      try {
+        const payload = await this.verify(candidate.token, candidate.type);
+        await this.userService.bumpTokenVersion(payload.email);
+        await this.revokeRefreshTokens(payload.email);
+        await this.audit.record({
+          action: "auth.logout",
+          actor: payload.email,
+          ip: ip ?? null,
+        });
+        return;
+      } catch {
+        // try the next token type
+      }
+    }
   }
 
   private async findActiveUser(email: string): Promise<User> {

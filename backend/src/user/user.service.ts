@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { AuditService } from "../audit/audit.service";
 import { DatabaseService } from "../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateNotificationSettingsDto } from "./dto/update-notification-settings.dto";
@@ -15,7 +16,10 @@ import { UserMetadata, userToMetadata } from "./dto/user-metadata.dto";
 
 @Injectable()
 export class UserService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private readonly audit: AuditService,
+  ) {}
 
   async create(createUserDto: CreateUserDto): Promise<UserMetadata> {
     const user = await this.database.user.create({
@@ -114,6 +118,13 @@ export class UserService {
     });
   }
 
+  async bumpTokenVersion(email: string): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: { tokenVersion: { increment: 1 } },
+    });
+  }
+
   async update(
     email: string,
     updateUserDto: UpdateUserDto,
@@ -140,37 +151,70 @@ export class UserService {
       where: { email },
       data: updateData,
     });
+    await this.audit.record({
+      action: "user.updated",
+      actor: currentUser.email,
+      target: email,
+      metadata: { fields: Object.keys(updateUserDto) },
+    });
     return userToMetadata(user);
   }
 
-  async archive(email: string): Promise<UserMetadata> {    const existingUser = await this.database.user.findUnique({
+  async archive(
+    email: string,
+    actor: { email: string; role: Role },
+  ): Promise<UserMetadata> {
+    const existingUser = await this.database.user.findUnique({
       where: { email },
     });
     if (existingUser == null) {
       throw new NotFoundException(`User ${email} not found`);
     }
+    if (existingUser.role === Role.ADMIN && actor.role !== Role.ADMIN) {
+      throw new ForbiddenException(
+        "Only administrators can archive administrator accounts",
+      );
+    }
     const user = await this.database.user.update({
       where: { email },
       data: { isArchived: true },
     });
+    await this.audit.record({
+      action: "user.archived",
+      actor: actor.email,
+      target: email,
+    });
     return userToMetadata(user);
   }
 
-  async dearchive(email: string): Promise<UserMetadata> {
+  async dearchive(
+    email: string,
+    actor: { email: string; role: Role },
+  ): Promise<UserMetadata> {
     const existingUser = await this.database.user.findUnique({
       where: { email },
     });
     if (existingUser === null) {
       throw new NotFoundException(`User ${email} not found`);
     }
+    if (existingUser.role === Role.ADMIN && actor.role !== Role.ADMIN) {
+      throw new ForbiddenException(
+        "Only administrators can reactivate administrator accounts",
+      );
+    }
     const user = await this.database.user.update({
       where: { email },
       data: { isArchived: false },
     });
+    await this.audit.record({
+      action: "user.dearchived",
+      actor: actor.email,
+      target: email,
+    });
     return userToMetadata(user);
   }
 
-  async remove(email: string): Promise<void> {
+  async remove(email: string, actor?: { email: string }): Promise<void> {
     const existingUser = await this.database.user.findUnique({
       where: { email },
     });
@@ -179,6 +223,11 @@ export class UserService {
     }
     await this.database.user.delete({
       where: { email },
+    });
+    await this.audit.record({
+      action: "user.deleted",
+      actor: actor?.email ?? null,
+      target: email,
     });
   }
 

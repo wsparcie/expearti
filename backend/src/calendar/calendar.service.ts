@@ -26,7 +26,11 @@ export class CalendarService {
     return {
       OR: [
         { createdBy: user.email },
-        { trip: { participants: { some: { user: { some: { email: user.email } } } } } },
+        {
+          trip: {
+            participants: { some: { user: { some: { email: user.email } } } },
+          },
+        },
       ],
     };
   }
@@ -67,7 +71,11 @@ export class CalendarService {
   }
 
   async update(id: number, updateDto: UpdateCalendarDto, user: UserMetadata) {
-    await this.findOne(id, user);
+    const event = await this.findOne(id, user);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: event.createdBy,
+      tripId: event.tripId,
+    });
     if (updateDto.tripId !== undefined) {
       await this.ownership.assertTripMember(user, updateDto.tripId);
     }
@@ -90,7 +98,11 @@ export class CalendarService {
   }
 
   async remove(id: number, user: UserMetadata) {
-    await this.findOne(id, user);
+    const event = await this.findOne(id, user);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: event.createdBy,
+      tripId: event.tripId,
+    });
     return this.database.calendarEvent.delete({ where: { id } });
   }
 }
