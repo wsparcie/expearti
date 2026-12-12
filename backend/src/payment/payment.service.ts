@@ -80,6 +80,7 @@ export class PaymentService {
           tripId: createPaymentDto.tripId,
           expenseId: createPaymentDto.expenseId,
           idempotencyKey: createPaymentDto.idempotencyKey,
+          createdBy: user.email,
           paymentDate:
             createPaymentDto.paymentDate != null &&
             createPaymentDto.paymentDate !== ""
@@ -168,6 +169,10 @@ export class PaymentService {
       throw new NotFoundException(`Payment with id ${id.toString()} not found`);
     }
     await this.assertPaymentAccess(user, payment);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: payment.createdBy,
+      tripId: payment.tripId,
+    });
     if (payment.tripId !== null) {
       await this.ownership.assertTripOpen(user, payment.tripId);
     }
@@ -207,6 +212,10 @@ export class PaymentService {
       throw new NotFoundException(`Payment with id ${id.toString()} not found`);
     }
     await this.assertPaymentAccess(user, payment);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: payment.createdBy,
+      tripId: payment.tripId,
+    });
     if (payment.tripId !== null) {
       await this.ownership.assertTripOpen(user, payment.tripId);
     }

@@ -36,6 +36,7 @@ const mockOwnershipService = {
   assertTripMember: jest.fn(),
   assertTripOwner: jest.fn(),
   assertTripOpen: jest.fn(),
+  assertCanModifyRecord: jest.fn(),
   assertParticipantsAccessible: jest.fn(),
   assertExpensesAccessible: jest.fn(),
 };

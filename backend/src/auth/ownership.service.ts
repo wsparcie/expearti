@@ -80,6 +80,55 @@ export class OwnershipService {
     }
   }
 
+  /**
+   * Per-object write authorization: only the creator, a trip organizer of the
+   * record's trip, or a privileged user may change or delete a trip record
+   * (expense, payment, activity, note, calendar event). Other trip members keep
+   * read access (records are shared within a trip) but cannot modify someone
+   * else's record. Legacy rows without a recorded creator stay editable by trip
+   * members so an upgrade does not lock people out of existing data.
+   */
+  async assertCanModifyRecord(
+    user: UserMetadata,
+    record: { createdBy: string | null; tripId: number | null },
+  ): Promise<void> {
+    if (this.isPrivileged(user)) {
+      return;
+    }
+    if (record.createdBy !== null) {
+      if (record.createdBy === user.email) {
+        return;
+      }
+      if (record.tripId !== null) {
+        const trip = await this.database.trip.findFirst({
+          where: {
+            id: record.tripId,
+            participants: {
+              some: {
+                user: { some: { email: user.email } },
+                role: ParticipantRole.ORGANIZER,
+              },
+            },
+          },
+          select: { id: true },
+        });
+        if (trip !== null) {
+          return;
+        }
+      }
+      throw new ForbiddenException(
+        "You can only modify records that you created",
+      );
+    }
+    if (record.tripId !== null) {
+      await this.assertTripMember(user, record.tripId);
+      return;
+    }
+    throw new ForbiddenException(
+      "You can only modify records that you created",
+    );
+  }
+
   async assertParticipantsAccessible(
     user: UserMetadata,
     participantIds: number[],
