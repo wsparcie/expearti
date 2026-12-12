@@ -92,7 +92,7 @@ database:
   custom:
     enabled: true
     image:
-      tag: '13'
+      tag: '17'
     persistence:
       enabled: true
       size: 1Gi

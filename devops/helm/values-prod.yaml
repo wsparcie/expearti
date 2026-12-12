@@ -91,7 +91,7 @@ database:
     enabled: true
     image:
       repository: postgres
-      tag: '13'
+      tag: '17'
     persistence:
       enabled: true
       size: 10Gi
