@@ -23,6 +23,7 @@ const mockDatabase = {
     findFirst: jest.fn(),
     findMany: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
   },
   participant: { create: jest.fn() },
   user: { findUnique: jest.fn(), update: jest.fn() },
@@ -98,7 +99,7 @@ describe("InvitationService", () => {
     mockDatabase.user.update.mockResolvedValue({});
     mockDatabase.participant.create.mockResolvedValue({ id: 5 });
     mockDatabase.trip.update.mockResolvedValue({ id: 1 });
-    mockDatabase.tripInvitation.update.mockResolvedValue({});
+    mockDatabase.tripInvitation.updateMany.mockResolvedValue({ count: 1 });
 
     const result = await service.accept("token", user);
 
@@ -108,13 +109,51 @@ describe("InvitationService", () => {
       where: { id: 1 },
       data: { participants: { connect: { id: 5 } } },
     });
-    expect(mockDatabase.tripInvitation.update).toHaveBeenCalledWith({
-      where: { id: "inv1" },
+    expect(mockDatabase.tripInvitation.updateMany).toHaveBeenCalledWith({
+      where: { id: "inv1", status: InvitationStatus.PENDING },
       data: {
         status: InvitationStatus.ACCEPTED,
         acceptedAt: expect.any(Date),
       },
     });
+  });
+
+  it("rejects accept when a concurrent request already consumed the invitation", async () => {
+    mockDatabase.tripInvitation.findUnique.mockResolvedValue(
+      pendingInvitation(),
+    );
+    mockDatabase.tripInvitation.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.accept("token", user)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(mockDatabase.trip.update).not.toHaveBeenCalled();
+    expect(mockDatabase.participant.create).not.toHaveBeenCalled();
+  });
+
+  it("declines an invitation with a conditional update", async () => {
+    mockDatabase.tripInvitation.findUnique.mockResolvedValue(
+      pendingInvitation(),
+    );
+    mockDatabase.tripInvitation.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.decline("token");
+
+    expect(mockDatabase.tripInvitation.updateMany).toHaveBeenCalledWith({
+      where: { id: "inv1", status: InvitationStatus.PENDING },
+      data: { status: InvitationStatus.DECLINED },
+    });
+  });
+
+  it("rejects decline when a concurrent request already consumed the invitation", async () => {
+    mockDatabase.tripInvitation.findUnique.mockResolvedValue(
+      pendingInvitation(),
+    );
+    mockDatabase.tripInvitation.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.decline("token")).rejects.toThrow(
+      BadRequestException,
+    );
   });
 
   it("rejects an unknown or used token", async () => {

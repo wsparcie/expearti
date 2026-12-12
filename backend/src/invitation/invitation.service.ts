@@ -85,6 +85,19 @@ export class InvitationService {
   async accept(token: string, user: UserMetadata): Promise<{ tripId: number }> {
     const invitation = await this.findPending(token);
 
+    // Atomically claim the invitation so a concurrent accept/decline (or a
+    // double accept) cannot both pass the PENDING check and write their own
+    // terminal status - the classic check-then-act race. Only the request whose
+    // conditional update actually flips PENDING -> ACCEPTED proceeds; every
+    // other concurrent request matches zero rows and is rejected.
+    const claimed = await this.database.tripInvitation.updateMany({
+      where: { id: invitation.id, status: InvitationStatus.PENDING },
+      data: { status: InvitationStatus.ACCEPTED, acceptedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      throw new BadRequestException("Invalid or used invitation");
+    }
+
     const account = await this.database.user.findUnique({
       where: { email: user.email },
       select: { participantId: true, username: true },
@@ -109,20 +122,21 @@ export class InvitationService {
       where: { id: invitation.tripId },
       data: { participants: { connect: { id: participantId } } },
     });
-    await this.database.tripInvitation.update({
-      where: { id: invitation.id },
-      data: { status: InvitationStatus.ACCEPTED, acceptedAt: new Date() },
-    });
 
     return { tripId: invitation.tripId };
   }
 
   async decline(token: string): Promise<void> {
     const invitation = await this.findPending(token);
-    await this.database.tripInvitation.update({
-      where: { id: invitation.id },
+    // Conditional update: only one concurrent accept/decline can transition the
+    // invitation out of PENDING. Losing the race is treated as "already used".
+    const declined = await this.database.tripInvitation.updateMany({
+      where: { id: invitation.id, status: InvitationStatus.PENDING },
       data: { status: InvitationStatus.DECLINED },
     });
+    if (declined.count !== 1) {
+      throw new BadRequestException("Invalid or used invitation");
+    }
   }
 
   async list(tripId: number, user: UserMetadata) {
