@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  MaxLength,
 } from "class-validator";
 
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
@@ -48,4 +49,13 @@ export class CreatePaymentDto {
   @IsOptional()
   @IsInt()
   expenseId?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Client-generated key that makes this create idempotent (e.g. a UUID per form submission).",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  idempotencyKey?: string;
 }

@@ -35,6 +35,7 @@ const mockCurrencyExpenseService: Partial<CurrencyExpenseService> = {
 const mockOwnershipService = {
   assertTripMember: jest.fn(),
   assertTripOwner: jest.fn(),
+  assertTripOpen: jest.fn(),
   assertParticipantsAccessible: jest.fn(),
   assertExpensesAccessible: jest.fn(),
 };

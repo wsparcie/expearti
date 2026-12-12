@@ -42,3 +42,12 @@ export function safeRedirect(value: unknown, fallback = '/dashboard'): string {
   }
   return value
 }
+
+// Generates a stable key for a single form submission so retries / double
+// clicks are deduplicated by the API instead of creating duplicate records.
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID()
+  }
+  return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`
+}

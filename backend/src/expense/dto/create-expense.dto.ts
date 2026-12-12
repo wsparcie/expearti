@@ -79,4 +79,13 @@ export class CreateExpenseDto {
   @IsOptional()
   @IsInt()
   tripId?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Client-generated key that makes this create idempotent (e.g. a UUID per form submission).",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  idempotencyKey?: string;
 }

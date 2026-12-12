@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
+import { isUniqueConstraintError } from "../common/prisma-errors";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { UserMetadata } from "../user/dto/user-metadata.dto";
@@ -30,12 +31,22 @@ export class PaymentService {
     createPaymentDto: CreatePaymentDto,
     user: UserMetadata,
   ): Promise<PaymentResponseDto> {
+    if (createPaymentDto.idempotencyKey !== undefined) {
+      const existing = await this.findByIdempotencyKey(
+        createPaymentDto.idempotencyKey,
+        user,
+      );
+      if (existing !== null) {
+        return existing;
+      }
+    }
     if (createPaymentDto.tripId === undefined) {
       if (!this.isPrivileged(user)) {
         throw new ForbiddenException("Payment must belong to a trip");
       }
     } else {
       await this.ownership.assertTripMember(user, createPaymentDto.tripId);
+      await this.ownership.assertTripOpen(user, createPaymentDto.tripId);
     }
     if (createPaymentDto.participantId !== undefined) {
       await this.ownership.assertParticipantsAccessible(user, [
@@ -55,25 +66,58 @@ export class PaymentService {
       createPaymentDto.originalAmount,
       createPaymentDto.originalCurrency,
     );
-    const payment = await this.databaseService.payment.create({
-      data: {
-        title: createPaymentDto.title,
-        description: createPaymentDto.description,
-        originalAmount: createPaymentDto.originalAmount,
-        originalCurrency: createPaymentDto.originalCurrency,
-        amountPLN,
-        exchangeRate,
-        participantId: createPaymentDto.participantId,
-        tripId: createPaymentDto.tripId,
-        expenseId: createPaymentDto.expenseId,
-        paymentDate:
-          createPaymentDto.paymentDate != null &&
-          createPaymentDto.paymentDate !== ""
-            ? new Date(createPaymentDto.paymentDate)
-            : new Date(),
-      },
-    });
+    let payment: Payment;
+    try {
+      payment = await this.databaseService.payment.create({
+        data: {
+          title: createPaymentDto.title,
+          description: createPaymentDto.description,
+          originalAmount: createPaymentDto.originalAmount,
+          originalCurrency: createPaymentDto.originalCurrency,
+          amountPLN,
+          exchangeRate,
+          participantId: createPaymentDto.participantId,
+          tripId: createPaymentDto.tripId,
+          expenseId: createPaymentDto.expenseId,
+          idempotencyKey: createPaymentDto.idempotencyKey,
+          paymentDate:
+            createPaymentDto.paymentDate != null &&
+            createPaymentDto.paymentDate !== ""
+              ? new Date(createPaymentDto.paymentDate)
+              : new Date(),
+        },
+      });
+    } catch (error) {
+      // A concurrent request with the same idempotency key won the race.
+      if (
+        createPaymentDto.idempotencyKey !== undefined &&
+        isUniqueConstraintError(error)
+      ) {
+        const existing = await this.findByIdempotencyKey(
+          createPaymentDto.idempotencyKey,
+          user,
+        );
+        if (existing !== null) {
+          return existing;
+        }
+      }
+      throw error;
+    }
     return this.transformPayment(payment);
+  }
+
+  private async findByIdempotencyKey(
+    idempotencyKey: string,
+    user: UserMetadata,
+  ): Promise<PaymentResponseDto | null> {
+    const existing = await this.databaseService.payment.findUnique({
+      where: { idempotencyKey },
+    });
+    if (existing === null) {
+      return null;
+    }
+    await this.assertPaymentAccess(user, existing);
+    return this.transformPayment(existing);
   }
 
   async findAll(
@@ -124,6 +168,9 @@ export class PaymentService {
       throw new NotFoundException(`Payment with id ${id.toString()} not found`);
     }
     await this.assertPaymentAccess(user, payment);
+    if (payment.tripId !== null) {
+      await this.ownership.assertTripOpen(user, payment.tripId);
+    }
     if (
       updatePaymentDto.tripId !== undefined &&
       updatePaymentDto.tripId !== payment.tripId
@@ -140,7 +187,11 @@ export class PaymentService {
         updatePaymentDto.expenseId,
       ]);
     }
-    const { tripId: _tripId, ...updateData } = updatePaymentDto;
+    const {
+      tripId: _tripId,
+      idempotencyKey: _key,
+      ...updateData
+    } = updatePaymentDto;
     const updated = await this.databaseService.payment.update({
       where: { id },
       data: updateData,
@@ -156,6 +207,9 @@ export class PaymentService {
       throw new NotFoundException(`Payment with id ${id.toString()} not found`);
     }
     await this.assertPaymentAccess(user, payment);
+    if (payment.tripId !== null) {
+      await this.ownership.assertTripOpen(user, payment.tripId);
+    }
     const archived = await this.databaseService.payment.update({
       where: { id },
       data: { isArchived: true },

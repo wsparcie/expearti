@@ -180,7 +180,7 @@ export class UserController {
     @Param("email") email: string,
     @Request() request: { user: UserMetadata },
   ): Promise<UserMetadata> {
-    return this.userService.archive(email, request.user.role);
+    return this.userService.archive(email, request.user);
   }
 
   @Patch(":email/dearchive")
@@ -201,7 +201,7 @@ export class UserController {
     @Param("email") email: string,
     @Request() request: { user: UserMetadata },
   ): Promise<UserMetadata> {
-    return this.userService.dearchive(email, request.user.role);
+    return this.userService.dearchive(email, request.user);
   }
 
   @Delete(":email")
@@ -218,7 +218,10 @@ export class UserController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN)
   @ApiBearerAuth("access-token")
-  async remove(@Param("email") email: string): Promise<void> {
-    return this.userService.remove(email);
+  async remove(
+    @Param("email") email: string,
+    @Request() request: { user: UserMetadata },
+  ): Promise<void> {
+    return this.userService.remove(email, request.user);
   }
 }
