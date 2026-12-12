@@ -40,9 +40,17 @@ describe("AppController", () => {
       const setStatus = jest.fn();
       const response = { status: setStatus } as never;
       const result = await appController.healthCheck(response);
-      expect(result.status).toBe("ok");
+      expect(result).toEqual({ status: "ok" });
       expect(setStatus).toHaveBeenCalledWith(200);
+    });
+
+    it("should not disclose dependency details, timestamp or uptime", async () => {
+      const setStatus = jest.fn();
+      const response = { status: setStatus } as never;
+      const result = await appController.healthCheck(response);
+      expect(result).not.toHaveProperty("checks");
+      expect(result).not.toHaveProperty("timestamp");
+      expect(result).not.toHaveProperty("uptime");
     });
   });
 });
-

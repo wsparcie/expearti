@@ -362,6 +362,20 @@ describe("AuthService", () => {
       expect(mockUserService.create).toHaveBeenCalled();
     });
 
+    it("should return the same message and not create a duplicate when the email already exists", async () => {
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+
+      const result = await service.signUp(
+        "test@imejl.pl",
+        "testowy",
+        "Haslo123!",
+      );
+
+      expect(result).toEqual({ message: expect.any(String) });
+      expect(mockUserService.create).not.toHaveBeenCalled();
+      expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
+    });
+
     it("should not reveal whether an account exists when resending verification", async () => {
       mockUserService.findOne.mockRejectedValue(new Error("not found"));
       await expect(

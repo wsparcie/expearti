@@ -1,9 +1,10 @@
-import { Controller, Get, HttpCode, HttpStatus, Res } from "@nestjs/common";
-import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 
-import { Public } from "./auth/public.decorator";
+import { Controller, Get, HttpCode, HttpStatus, Res } from "@nestjs/common";
+import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+
 import { AppService } from "./app.service";
+import { Public } from "./auth/public.decorator";
 import { HealthService } from "./common/health.service";
 
 @Controller("wakacyjne")
@@ -40,7 +41,7 @@ To umiłowanie życia. To właśnie ono sprawia, że dzisiaj na przykład buduj�
 
   @Public()
   @Get("health")
-  @ApiOperation({ summary: "Check application readiness (database + redis)" })
+  @ApiOperation({ summary: "Liveness/readiness probe (database + redis)" })
   @ApiResponse({
     status: 200,
     description: "All dependencies reachable",
@@ -49,11 +50,15 @@ To umiłowanie życia. To właśnie ono sprawia, że dzisiaj na przykład buduj�
     status: 503,
     description: "One or more dependencies are unreachable",
   })
-  async healthCheck(@Res({ passthrough: true }) response: Response) {
+  async healthCheck(
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ status: "ok" | "error" }> {
     const result = await this.healthService.check();
     response.status(
       result.status === "ok" ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE,
     );
-    return result;
+    // Only expose a bare status so this public endpoint does not disclose the
+    // dependency stack, per-check results, server time or process uptime.
+    return { status: result.status };
   }
 }

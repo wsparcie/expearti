@@ -73,15 +73,12 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: "Account created; a verification email has been queued",
+    description:
+      "Same response whether or not the email already exists (anti-enumeration)",
   })
   @ApiResponse({
     status: 400,
     description: "Invalid data or validation failed",
-  })
-  @ApiResponse({
-    status: 409,
-    description: "Account already exists",
   })
   async signUp(@Body() registerDto: RegisterDto): Promise<{ message: string }> {
     return this.authService.signUp(
