@@ -144,6 +144,12 @@ export class UserService {
     }
     const updateData: Partial<UpdateUserDto & { password?: string }> =
       Object.assign({}, updateUserDto);
+    if (!isAdmin) {
+      // Archive state is admin-controlled. Drop it from self-service updates so
+      // a user cannot un-archive (or archive) an account through this route;
+      // admins/coordinators manage it via the dedicated archive endpoints.
+      delete updateData.isArchived;
+    }
     if (updateUserDto.password != null && updateUserDto.password !== "") {
       updateData.password = await hash(updateUserDto.password, 10);
     }

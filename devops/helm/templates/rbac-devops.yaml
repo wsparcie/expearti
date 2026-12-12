@@ -1,50 +1,66 @@
+# DevOps RBAC for the budzetownik cluster.
+#
+# Least-privilege by design:
+#   * The cluster-scoped role is READ-ONLY. It intentionally does NOT grant
+#     write access to RBAC objects (clusterroles/clusterrolebindings/roles/
+#     rolebindings), admission webhooks, CRDs, nodes, persistent volumes or
+#     namespaces. Those wildcard write verbs let any bound subject bind itself
+#     to cluster-admin, register mutating webhooks cluster-wide, or delete
+#     control-plane objects - i.e. a one-step path to full cluster takeover.
+#     Observability/read access is still provided for troubleshooting.
+#   * The namespace roles are scoped to the concrete workload resources the app
+#     needs instead of apiGroups/resources/verbs all '*'. In-namespace RBAC
+#     objects and pods/exec are deliberately excluded so the role cannot be
+#     used to escalate or run arbitrary commands inside other pods.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: budzetownik-devops-cluster-admin
   labels:
     app: budzetownik
-    rbac-type: devops-admin
+    rbac-type: devops-readonly
 rules:
   - apiGroups: ['']
-    resources: ['nodes', 'persistentvolumes', 'namespaces']
-    verbs: ['*']
+    resources: ['nodes', 'persistentvolumes', 'namespaces', 'pods', 'services']
+    verbs: ['get', 'list', 'watch']
 
   - apiGroups: ['networking.k8s.io']
     resources: ['ingressclasses', 'networkpolicies']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 
   - apiGroups: ['storage.k8s.io']
     resources: ['storageclasses', 'volumeattachments']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 
+  # Read-only RBAC visibility. No create/update/patch/delete/escalate/bind.
   - apiGroups: ['rbac.authorization.k8s.io']
     resources: ['clusterroles', 'clusterrolebindings', 'roles', 'rolebindings']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 
   - apiGroups: ['apiextensions.k8s.io']
     resources: ['customresourcedefinitions']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 
+  # Read-only webhook visibility. No webhook registration.
   - apiGroups: ['admissionregistration.k8s.io']
-    resources: ['*']
-    verbs: ['*']
+    resources: ['mutatingwebhookconfigurations', 'validatingwebhookconfigurations']
+    verbs: ['get', 'list', 'watch']
 
   - apiGroups: ['metrics.k8s.io']
     resources: ['*']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 
   - apiGroups: ['autoscaling']
     resources: ['*']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 
   - apiGroups: ['policy']
     resources: ['*']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 
   - apiGroups: ['']
     resources: ['events']
-    verbs: ['*']
+    verbs: ['get', 'list', 'watch']
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -56,9 +72,34 @@ metadata:
     rbac-type: devops-admin
     environment: dev
 rules:
-  - apiGroups: ['*']
-    resources: ['*']
-    verbs: ['*']
+  - apiGroups: ['']
+    resources:
+      ['pods', 'pods/log', 'services', 'configmaps', 'secrets', 'persistentvolumeclaims', 'events']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['']
+    resources: ['serviceaccounts']
+    verbs: ['get', 'list', 'watch']
+
+  - apiGroups: ['apps']
+    resources: ['deployments', 'statefulsets', 'daemonsets', 'replicasets']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['batch']
+    resources: ['jobs', 'cronjobs']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['networking.k8s.io']
+    resources: ['ingresses', 'networkpolicies']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['autoscaling']
+    resources: ['horizontalpodautoscalers']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['policy']
+    resources: ['poddisruptionbudgets']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -70,9 +111,34 @@ metadata:
     rbac-type: devops-admin
     environment: prod
 rules:
-  - apiGroups: ['*']
-    resources: ['*']
-    verbs: ['*']
+  - apiGroups: ['']
+    resources:
+      ['pods', 'pods/log', 'services', 'configmaps', 'secrets', 'persistentvolumeclaims', 'events']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['']
+    resources: ['serviceaccounts']
+    verbs: ['get', 'list', 'watch']
+
+  - apiGroups: ['apps']
+    resources: ['deployments', 'statefulsets', 'daemonsets', 'replicasets']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['batch']
+    resources: ['jobs', 'cronjobs']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['networking.k8s.io']
+    resources: ['ingresses', 'networkpolicies']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['autoscaling']
+    resources: ['horizontalpodautoscalers']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
+
+  - apiGroups: ['policy']
+    resources: ['poddisruptionbudgets']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch', 'delete']
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -166,4 +232,7 @@ metadata:
   annotations:
     description: 'Service account for DevOps automation tasks'
     contact: 'wsparcie@budzetownik.com'
-automountServiceAccountToken: true
+# Do not auto-mount the API token into every pod that uses this SA. Workloads
+# that genuinely need the (read-only) cluster credentials must mount the token
+# explicitly. This limits the blast radius if a pod image is compromised.
+automountServiceAccountToken: false

@@ -176,20 +176,14 @@ export class SummaryService {
       name: string;
     }[];
   }): Promise<TripSummaryResponseDto> {
-    let totalExpensesPLN = 0;
-    const expensesByCurrency: Record<string, number> = {};
-    for (const expense of trip.expenses) {
-      const currency = expense.currency;
-      const amount =
-        expense.amount !== null && expense.amount !== undefined
-          ? Number(expense.amount)
-          : 0;
-      if (!expensesByCurrency[currency]) {
-        expensesByCurrency[currency] = 0;
-      }
-      expensesByCurrency[currency] += amount;
-      totalExpensesPLN += await this.toPln(expense);
-    }
+    // Build the participant map first and only count expenses that belong to a
+    // current participant. This keeps the settlement conserving: totalExpenses
+    // always equals the sum of the participants' totalSpent, and the balances
+    // always sum to zero. Without this, an expense paid by a participant who
+    // was later removed from the roster (or one pointing at a participant
+    // outside the trip) stayed booked in totalExpenses while being credited to
+    // nobody, so the trip total and the payment instructions contradicted each
+    // other.
     const participantExpenseMap = new Map<
       number,
       {
@@ -207,18 +201,31 @@ export class SummaryService {
         expenseCount: 0,
       });
     }
+
+    let totalExpensesPLN = 0;
+    const expensesByCurrency: Record<string, number> = {};
     for (const expense of trip.expenses) {
       if (
-        expense.participantId !== null &&
-        participantExpenseMap.has(expense.participantId)
+        expense.participantId === null ||
+        !participantExpenseMap.has(expense.participantId)
       ) {
-        const participantData = participantExpenseMap.get(
-          expense.participantId,
-        );
-        if (participantData !== undefined) {
-          participantData.totalSpent += await this.toPln(expense);
-          participantData.expenseCount += 1;
-        }
+        continue;
+      }
+      const currency = expense.currency;
+      const amount =
+        expense.amount !== null && expense.amount !== undefined
+          ? Number(expense.amount)
+          : 0;
+      if (!expensesByCurrency[currency]) {
+        expensesByCurrency[currency] = 0;
+      }
+      expensesByCurrency[currency] += amount;
+      const pln = await this.toPln(expense);
+      totalExpensesPLN += pln;
+      const participantData = participantExpenseMap.get(expense.participantId);
+      if (participantData !== undefined) {
+        participantData.totalSpent += pln;
+        participantData.expenseCount += 1;
       }
     }
     const participantExpenses = [...participantExpenseMap.values()].map(

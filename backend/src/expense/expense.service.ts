@@ -36,7 +36,7 @@ export class ExpenseService {
   ) {}
 
   private isPrivileged(user: UserMetadata): boolean {
-    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
+    return user.role === Role.ADMIN;
   }
 
   private memberWhere(user: UserMetadata): Prisma.ExpenseWhereInput {
