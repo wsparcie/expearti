@@ -294,6 +294,41 @@ describe("UserService", () => {
       expect(result.username).toBe("zaktualizowany_admin");
     });
 
+    it("ignores archive-state changes on a self-service update", async () => {
+      const updateUserDto: UpdateUserDto = { isArchived: false };
+      const currentUser = { email: "uzytkownik@imejl.pl", role: Role.USER };
+      mockDatabaseService.user.findUnique.mockResolvedValue(existingUser);
+      mockDatabaseService.user.update.mockResolvedValue(existingUser);
+      await service.update(
+        "uzytkownik@imejl.pl",
+        updateUserDto,
+        currentUser,
+      );
+      expect(mockDatabaseService.user.update).toHaveBeenCalledWith({
+        where: { email: "uzytkownik@imejl.pl" },
+        data: {},
+      });
+    });
+
+    it("lets an admin change a user's archived state", async () => {
+      const updateUserDto: UpdateUserDto = { isArchived: true };
+      const currentUser = { email: "admin@imejl.pl", role: Role.ADMIN };
+      mockDatabaseService.user.findUnique.mockResolvedValue(existingUser);
+      mockDatabaseService.user.update.mockResolvedValue({
+        ...existingUser,
+        isArchived: true,
+      });
+      await service.update(
+        "uzytkownik@imejl.pl",
+        updateUserDto,
+        currentUser,
+      );
+      expect(mockDatabaseService.user.update).toHaveBeenCalledWith({
+        where: { email: "uzytkownik@imejl.pl" },
+        data: { isArchived: true },
+      });
+    });
+
     it("should hash password", async () => {
       const updateUserDto: UpdateUserDto = {
         password: "noweHaslo123!",
