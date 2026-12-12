@@ -26,7 +26,7 @@ export class TripService {
   private async ensureCreatorParticipant(
     user: UserMetadata,
   ): Promise<number | null> {
-    if (user.role === Role.ADMIN || user.role === Role.TRIPCOORD) {
+    if (user.role === Role.ADMIN) {
       return null;
     }
     const account = await this.database.user.findUnique({
@@ -85,7 +85,7 @@ export class TripService {
   }
 
   private memberWhere(user: UserMetadata): Prisma.TripWhereInput {
-    if (user.role === Role.ADMIN || user.role === Role.TRIPCOORD) {
+    if (user.role === Role.ADMIN) {
       return {};
     }
     return {
