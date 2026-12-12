@@ -6,6 +6,7 @@ import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
+import { AuditService } from "../audit/audit.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import type { UserMetadata } from "../user/dto/user-metadata.dto";
@@ -45,6 +46,7 @@ describe("AuthService", () => {
   const mockJwtService = {
     signAsync: jest.fn(),
     verifyAsync: jest.fn(),
+    decode: jest.fn(() => ({ exp: Math.floor(Date.now() / 1000) + 3600 })),
   };
 
   const mockUserService = {
@@ -62,6 +64,12 @@ describe("AuthService", () => {
       create: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+    },
+    refreshToken: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
     },
     user: {
       update: jest.fn(),
@@ -91,6 +99,10 @@ describe("AuthService", () => {
         {
           provide: EmailQueueService,
           useValue: mockEmailQueue,
+        },
+        {
+          provide: AuditService,
+          useValue: { record: jest.fn() },
         },
       ],
     }).compile();
@@ -256,7 +268,7 @@ describe("AuthService", () => {
   });
 
   describe("refresh", () => {
-    it("should issue a new token pair for a valid refresh token", async () => {
+    it("should rotate and issue a new token pair for a valid refresh token", async () => {
       mockJwtService.verifyAsync.mockResolvedValue({
         email: "test@imejl.pl",
         role: Role.USER,
@@ -264,6 +276,12 @@ describe("AuthService", () => {
         version: 0,
       });
       mockUserService.findOne.mockResolvedValue(userWithPassword);
+      mockDatabase.refreshToken.findUnique.mockResolvedValue({
+        id: "rt1",
+        family: "fam-1",
+        usedAt: null,
+        revokedAt: null,
+      });
       mockJwtService.signAsync
         .mockResolvedValueOnce("new-access-token")
         .mockResolvedValueOnce("new-refresh-token");
@@ -273,6 +291,13 @@ describe("AuthService", () => {
       expect(result).toEqual({
         token: "new-access-token",
         refreshToken: "new-refresh-token",
+      });
+      expect(mockDatabase.refreshToken.update).toHaveBeenCalledWith({
+        where: { id: "rt1" },
+        data: { usedAt: expect.any(Date) },
+      });
+      expect(mockDatabase.refreshToken.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ family: "fam-1" }),
       });
     });
 
@@ -289,6 +314,33 @@ describe("AuthService", () => {
       });
       await expect(service.refresh("stale-refresh-token")).rejects.toThrow(
         UnauthorizedException,
+      );
+    });
+
+    it("should detect reuse of a rotated token and revoke the family", async () => {
+      mockJwtService.verifyAsync.mockResolvedValue({
+        email: "test@imejl.pl",
+        role: Role.USER,
+        type: "refresh",
+        version: 0,
+      });
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      mockDatabase.refreshToken.findUnique.mockResolvedValue({
+        id: "rt1",
+        family: "fam-1",
+        usedAt: new Date(),
+        revokedAt: null,
+      });
+
+      await expect(service.refresh("reused-token")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockDatabase.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: "test@imejl.pl", family: "fam-1", revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+      expect(mockUserService.bumpTokenVersion).toHaveBeenCalledWith(
+        "test@imejl.pl",
       );
     });
   });
