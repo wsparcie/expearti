@@ -1,5 +1,5 @@
-import { hash, compare } from "bcrypt";
 import { AuthTokenType, Role, User } from "@prisma/client";
+import { compare, hash } from "bcrypt";
 import { createHash, randomBytes } from "node:crypto";
 
 import {
@@ -13,7 +13,7 @@ import { JwtService } from "@nestjs/jwt";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import { CreateUserDto } from "../user/dto/create-user.dto";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import { UserMetadata, userToMetadata } from "../user/dto/user-metadata.dto";
 import { UserService } from "../user/user.service";
 import { ResponseDto } from "./dto/response.dto";
 
@@ -21,6 +21,7 @@ interface TokenPayload {
   email: string;
   role: Role;
   type: "access" | "refresh";
+  version: number;
 }
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -46,14 +47,15 @@ export class AuthService {
   private async generateTokens(
     email: string,
     role: Role,
+    version: number,
   ): Promise<ResponseDto> {
     const [token, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
-        { email, role, type: "access" } satisfies TokenPayload,
+        { email, role, type: "access", version } satisfies TokenPayload,
         { subject: email, expiresIn: this.accessExpiresIn },
       ),
       this.jwtService.signAsync(
-        { email, role, type: "refresh" } satisfies TokenPayload,
+        { email, role, type: "refresh", version } satisfies TokenPayload,
         { subject: email, expiresIn: this.refreshExpiresIn },
       ),
     ]);
@@ -62,13 +64,20 @@ export class AuthService {
 
   async validateToken(token: string): Promise<UserMetadata> {
     const payload = await this.verify(token, "access");
-    return this.loadUserMetadata(payload.email);
+    const user = await this.loadUser(payload.email);
+    if (user.tokenVersion !== payload.version) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    return userToMetadata(user);
   }
 
   async refresh(refreshToken: string): Promise<ResponseDto> {
     const payload = await this.verify(refreshToken, "refresh");
-    const user = await this.loadUserMetadata(payload.email);
-    return this.generateTokens(user.email, user.role);
+    const user = await this.loadUser(payload.email);
+    if (user.tokenVersion !== payload.version) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    return this.generateTokens(user.email, user.role, user.tokenVersion);
   }
 
   private async verify(
@@ -87,10 +96,10 @@ export class AuthService {
     return payload;
   }
 
-  private async loadUserMetadata(email: string): Promise<UserMetadata> {
-    let user: UserMetadata;
+  private async loadUser(email: string): Promise<User> {
+    let user: User;
     try {
-      user = await this.userService.findOneMetadata(email);
+      user = await this.userService.findOne(email);
     } catch {
       throw new UnauthorizedException("Invalid token: user not found");
     }
@@ -103,7 +112,10 @@ export class AuthService {
   async signIn(email: string, password: string): Promise<ResponseDto> {
     const user = await this.findActiveUser(email);
     const now = new Date();
-    if (user.lockedUntil !== null && user.lockedUntil.getTime() > now.getTime()) {
+    if (
+      user.lockedUntil !== null &&
+      user.lockedUntil.getTime() > now.getTime()
+    ) {
       throw new UnauthorizedException();
     }
     let passwordMatches: boolean;
@@ -122,7 +134,7 @@ export class AuthService {
       );
     }
     await this.userService.recordSuccessfulLogin(user.email);
-    return this.generateTokens(user.email, user.role);
+    return this.generateTokens(user.email, user.role, user.tokenVersion);
   }
 
   private async registerFailedLogin(user: User, now: Date): Promise<void> {
@@ -151,7 +163,9 @@ export class AuthService {
     password: string,
     note?: string,
   ): Promise<{ message: string }> {
-    const existingUser = await this.userService.findOne(email).catch(() => null);
+    const existingUser = await this.userService
+      .findOne(email)
+      .catch(() => null);
     if (existingUser != null) {
       if (existingUser.isArchived) {
         throw new ConflictException("User with this email is archived");
@@ -167,8 +181,7 @@ export class AuthService {
     await this.userService.create(createUserDto);
     try {
       await this.sendEmailVerification(email);
-    } catch {
-    }
+    } catch {}
     return {
       message:
         "Registration successful. Check your email to verify your account.",
@@ -274,8 +287,38 @@ export class AuthService {
         password: await hash(newPassword, 10),
         failedLoginAttempts: 0,
         lockedUntil: null,
+        tokenVersion: { increment: 1 },
       },
     });
+  }
+
+  /**
+   * Invalidates every access/refresh token issued before this call for the
+   * given account by bumping its token version. Called on logout so that a
+   * stolen token cannot keep working after the user signs out. Tries the
+   * access token first and falls back to the refresh token so an expired
+   * access token does not leave a still-valid refresh token usable.
+   */
+  async revokeSession(
+    accessToken: string | undefined,
+    refreshToken?: string,
+  ): Promise<void> {
+    const candidates = [
+      { token: accessToken, type: "access" as const },
+      { token: refreshToken, type: "refresh" as const },
+    ];
+    for (const candidate of candidates) {
+      if (candidate.token === undefined || candidate.token === "") {
+        continue;
+      }
+      try {
+        const payload = await this.verify(candidate.token, candidate.type);
+        await this.userService.bumpTokenVersion(payload.email);
+        return;
+      } catch {
+        // try the next token type
+      }
+    }
   }
 
   private async findActiveUser(email: string): Promise<User> {

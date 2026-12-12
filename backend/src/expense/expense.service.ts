@@ -1,14 +1,18 @@
 import { Expense, Prisma, Role } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyExpenseService } from "../currency/currency-expense.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateExpenseDto } from "./dto/create-expense.dto";
 import { ExpenseMetadata } from "./dto/expense-metadata.dto";
 import { UpdateExpenseDto } from "./dto/update-expense.dto";
@@ -38,7 +42,11 @@ export class ExpenseService {
     if (this.isPrivileged(user)) {
       return {};
     }
-    return { trip: { participants: { some: { user: { some: { email: user.email } } } } } };
+    return {
+      trip: {
+        participants: { some: { user: { some: { email: user.email } } } },
+      },
+    };
   }
 
   private async resolveMoney(
@@ -67,6 +75,11 @@ export class ExpenseService {
     } else {
       await this.ownership.assertTripMember(user, createExpenseDto.tripId);
     }
+    if (createExpenseDto.participantId !== undefined) {
+      await this.ownership.assertParticipantsAccessible(user, [
+        createExpenseDto.participantId,
+      ]);
+    }
     const money = await this.resolveMoney(
       createExpenseDto.amount,
       createExpenseDto.currency,
@@ -91,8 +104,7 @@ export class ExpenseService {
 
     try {
       await this.notifyNewExpense(expense);
-    } catch {
-    }
+    } catch {}
 
     return this.transformExpense(expense);
   }
@@ -121,7 +133,9 @@ export class ExpenseService {
     const payerEmails = new Set(payer?.user.map((account) => account.email));
     const amountText = `${expense.amount?.toString() ?? "?"} ${expense.currency}`;
     const recipients = trip.participants
-      .flatMap((participant) => participant.user.map((account) => account.email))
+      .flatMap((participant) =>
+        participant.user.map((account) => account.email),
+      )
       .filter((email) => !payerEmails.has(email));
 
     await Promise.all(
@@ -177,6 +191,17 @@ export class ExpenseService {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
     await this.assertExpenseAccess(user, expense);
+    if (
+      updateExpenseDto.tripId !== undefined &&
+      updateExpenseDto.tripId !== expense.tripId
+    ) {
+      throw new ForbiddenException("Cannot move an expense to another trip");
+    }
+    if (updateExpenseDto.participantId !== undefined) {
+      await this.ownership.assertParticipantsAccessible(user, [
+        updateExpenseDto.participantId,
+      ]);
+    }
     let money: { exchangeRate?: Decimal | null; amountPLN?: Decimal | null } =
       {};
     if (
@@ -188,9 +213,10 @@ export class ExpenseService {
         updateExpenseDto.currency ?? expense.currency,
       );
     }
+    const { tripId: _tripId, ...updateData } = updateExpenseDto;
     const updated = await this.database.expense.update({
       where: { id },
-      data: { ...updateExpenseDto, ...money },
+      data: { ...updateData, ...money },
     });
     return await this.addCurrencyInfo(this.transformExpense(updated));
   }
@@ -257,8 +283,7 @@ export class ExpenseService {
       participantId: expense.participantId,
       tripId: expense.tripId,
       activityId: expense.activityId,
-      amountInPLN:
-        expense.amountPLN == null ? null : Number(expense.amountPLN),
+      amountInPLN: expense.amountPLN == null ? null : Number(expense.amountPLN),
       exchangeRate:
         expense.exchangeRate == null ? undefined : Number(expense.exchangeRate),
     };

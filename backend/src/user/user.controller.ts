@@ -92,10 +92,7 @@ export class UserController {
     @Request() request: { user: UserMetadata },
     @Body() dto: UpdateNotificationSettingsDto,
   ) {
-    return this.userService.updateNotificationSettings(
-      request.user.email,
-      dto,
-    );
+    return this.userService.updateNotificationSettings(request.user.email, dto);
   }
 
   @Get()
@@ -179,8 +176,11 @@ export class UserController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.TRIPCOORD)
   @ApiBearerAuth("access-token")
-  async archive(@Param("email") email: string): Promise<UserMetadata> {
-    return this.userService.archive(email);
+  async archive(
+    @Param("email") email: string,
+    @Request() request: { user: UserMetadata },
+  ): Promise<UserMetadata> {
+    return this.userService.archive(email, request.user.role);
   }
 
   @Patch(":email/dearchive")
@@ -197,8 +197,11 @@ export class UserController {
   @UseGuards(AuthGuard, RoleGuard)
   @Roles(Role.ADMIN, Role.TRIPCOORD)
   @ApiBearerAuth("access-token")
-  async dearchive(@Param("email") email: string): Promise<UserMetadata> {
-    return this.userService.dearchive(email);
+  async dearchive(
+    @Param("email") email: string,
+    @Request() request: { user: UserMetadata },
+  ): Promise<UserMetadata> {
+    return this.userService.dearchive(email, request.user.role);
   }
 
   @Delete(":email")

@@ -35,6 +35,7 @@ const userWithPassword = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   emailVerified: true,
+  tokenVersion: 0,
 };
 
 describe("AuthService", () => {
@@ -53,6 +54,7 @@ describe("AuthService", () => {
     recordSuccessfulLogin: jest.fn(),
     setFailedLoginAttempts: jest.fn(),
     lockAccount: jest.fn(),
+    bumpTokenVersion: jest.fn(),
   };
 
   const mockDatabase = {
@@ -207,8 +209,9 @@ describe("AuthService", () => {
         email: "test@imejl.pl",
         role: Role.USER,
         type: "access",
+        version: 0,
       });
-      mockUserService.findOneMetadata.mockResolvedValue(userMetadata);
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
 
       const result = await service.validateToken("valid-access-token");
 
@@ -216,11 +219,28 @@ describe("AuthService", () => {
       expect(jwtService.verifyAsync).toHaveBeenCalledWith("valid-access-token");
     });
 
+    it("should reject a token whose version no longer matches", async () => {
+      mockJwtService.verifyAsync.mockResolvedValue({
+        email: "test@imejl.pl",
+        role: Role.USER,
+        type: "access",
+        version: 1,
+      });
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        tokenVersion: 0,
+      });
+      await expect(service.validateToken("stale-token")).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
     it("should reject a refresh token", async () => {
       mockJwtService.verifyAsync.mockResolvedValue({
         email: "test@imejl.pl",
         role: Role.USER,
         type: "refresh",
+        version: 0,
       });
       await expect(service.validateToken("refresh-token")).rejects.toThrow(
         UnauthorizedException,
@@ -241,8 +261,9 @@ describe("AuthService", () => {
         email: "test@imejl.pl",
         role: Role.USER,
         type: "refresh",
+        version: 0,
       });
-      mockUserService.findOneMetadata.mockResolvedValue(userMetadata);
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
       mockJwtService.signAsync
         .mockResolvedValueOnce("new-access-token")
         .mockResolvedValueOnce("new-refresh-token");
@@ -254,6 +275,22 @@ describe("AuthService", () => {
         refreshToken: "new-refresh-token",
       });
     });
+
+    it("should reject a refresh token whose version no longer matches", async () => {
+      mockJwtService.verifyAsync.mockResolvedValue({
+        email: "test@imejl.pl",
+        role: Role.USER,
+        type: "refresh",
+        version: 1,
+      });
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        tokenVersion: 0,
+      });
+      await expect(service.refresh("stale-refresh-token")).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
   });
 
   describe("signUp", () => {
@@ -262,7 +299,11 @@ describe("AuthService", () => {
       mockUserService.create.mockResolvedValue(userMetadata);
       mockDatabase.authToken.create.mockResolvedValue({});
 
-      const result = await service.signUp("test@imejl.pl", "testowy", "Haslo123!");
+      const result = await service.signUp(
+        "test@imejl.pl",
+        "testowy",
+        "Haslo123!",
+      );
 
       expect(result).toEqual({ message: expect.any(String) });
       expect(jwtService.signAsync).not.toHaveBeenCalled();
@@ -271,7 +312,9 @@ describe("AuthService", () => {
 
     it("should not reveal whether an account exists when resending verification", async () => {
       mockUserService.findOne.mockRejectedValue(new Error("not found"));
-      await expect(service.resendVerification("ghost@imejl.pl")).resolves.toBeUndefined();
+      await expect(
+        service.resendVerification("ghost@imejl.pl"),
+      ).resolves.toBeUndefined();
       expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
     });
   });
@@ -330,6 +373,7 @@ describe("AuthService", () => {
           password: "new-hash",
           failedLoginAttempts: 0,
           lockedUntil: null,
+          tokenVersion: { increment: 1 },
         },
       });
     });

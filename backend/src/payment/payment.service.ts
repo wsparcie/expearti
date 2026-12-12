@@ -7,9 +7,9 @@ import {
 } from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { PaymentResponseDto } from "./dto/payment-response.dto";
 import { UpdatePaymentDto } from "./dto/update-payment.dto";
@@ -36,6 +36,16 @@ export class PaymentService {
       }
     } else {
       await this.ownership.assertTripMember(user, createPaymentDto.tripId);
+    }
+    if (createPaymentDto.participantId !== undefined) {
+      await this.ownership.assertParticipantsAccessible(user, [
+        createPaymentDto.participantId,
+      ]);
+    }
+    if (createPaymentDto.expenseId !== undefined) {
+      await this.ownership.assertExpensesAccessible(user, [
+        createPaymentDto.expenseId,
+      ]);
     }
     const exchangeRate = await this.currencyService.getExchangeRate(
       createPaymentDto.originalCurrency,
@@ -78,7 +88,9 @@ export class PaymentService {
       ? { isArchived: false }
       : {
           isArchived: false,
-          trip: { participants: { some: { user: { some: { email: user.email } } } } },
+          trip: {
+            participants: { some: { user: { some: { email: user.email } } } },
+          },
         };
     const payments = await this.databaseService.payment.findMany({
       where,
@@ -112,9 +124,26 @@ export class PaymentService {
       throw new NotFoundException(`Payment with id ${id.toString()} not found`);
     }
     await this.assertPaymentAccess(user, payment);
+    if (
+      updatePaymentDto.tripId !== undefined &&
+      updatePaymentDto.tripId !== payment.tripId
+    ) {
+      throw new ForbiddenException("Cannot move a payment to another trip");
+    }
+    if (updatePaymentDto.participantId !== undefined) {
+      await this.ownership.assertParticipantsAccessible(user, [
+        updatePaymentDto.participantId,
+      ]);
+    }
+    if (updatePaymentDto.expenseId !== undefined) {
+      await this.ownership.assertExpensesAccessible(user, [
+        updatePaymentDto.expenseId,
+      ]);
+    }
+    const { tripId: _tripId, ...updateData } = updatePaymentDto;
     const updated = await this.databaseService.payment.update({
       where: { id },
-      data: updatePaymentDto,
+      data: updateData,
     });
     return this.transformPayment(updated);
   }

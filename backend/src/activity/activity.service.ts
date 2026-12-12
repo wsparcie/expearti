@@ -7,8 +7,8 @@ import {
 } from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { DatabaseService } from "../database/database.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateActivityDto } from "./dto/create-activity.dto";
 import { UpdateActivityDto } from "./dto/update-activity.dto";
 
@@ -38,6 +38,24 @@ export class ActivityService {
     } else {
       await this.ownership.assertTripMember(user, createActivityDto.tripId);
     }
+    if (
+      createActivityDto.participantsIds !== undefined &&
+      createActivityDto.participantsIds.length > 0
+    ) {
+      await this.ownership.assertParticipantsAccessible(
+        user,
+        createActivityDto.participantsIds,
+      );
+    }
+    if (
+      createActivityDto.expensesIds !== undefined &&
+      createActivityDto.expensesIds.length > 0
+    ) {
+      await this.ownership.assertExpensesAccessible(
+        user,
+        createActivityDto.expensesIds,
+      );
+    }
     return this.database.activity.create({
       data: createActivityDto,
     });
@@ -48,7 +66,11 @@ export class ActivityService {
       ...options?.where,
       ...(this.isPrivileged(user)
         ? {}
-        : { trip: { participants: { some: { user: { some: { email: user.email } } } } } }),
+        : {
+            trip: {
+              participants: { some: { user: { some: { email: user.email } } } },
+            },
+          }),
     };
     return this.database.activity.findMany({
       where,
@@ -81,9 +103,34 @@ export class ActivityService {
       throw new NotFoundException(`Activity with id ${String(id)} not found`);
     }
     await this.assertActivityAccess(user, activity);
+    if (
+      updateActivityDto.tripId !== undefined &&
+      updateActivityDto.tripId !== activity.tripId
+    ) {
+      throw new ForbiddenException("Cannot move an activity to another trip");
+    }
+    if (
+      updateActivityDto.participantsIds !== undefined &&
+      updateActivityDto.participantsIds.length > 0
+    ) {
+      await this.ownership.assertParticipantsAccessible(
+        user,
+        updateActivityDto.participantsIds,
+      );
+    }
+    if (
+      updateActivityDto.expensesIds !== undefined &&
+      updateActivityDto.expensesIds.length > 0
+    ) {
+      await this.ownership.assertExpensesAccessible(
+        user,
+        updateActivityDto.expensesIds,
+      );
+    }
+    const { tripId: _tripId, ...updateData } = updateActivityDto;
     return this.database.activity.update({
       where: { id },
-      data: updateActivityDto,
+      data: updateData,
     });
   }
 

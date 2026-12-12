@@ -195,6 +195,7 @@ model User {
 
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime? @db.Timestamptz
+  tokenVersion        Int       @default(0)
 
   notifyNewExpenses Boolean @default(true)
   notifySettlement  Boolean @default(true)
