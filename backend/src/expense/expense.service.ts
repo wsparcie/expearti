@@ -1,14 +1,19 @@
 import { Expense, Prisma, Role } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
+import { isUniqueConstraintError } from "../common/prisma-errors";
 import { CurrencyExpenseService } from "../currency/currency-expense.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CreateExpenseDto } from "./dto/create-expense.dto";
 import { ExpenseMetadata } from "./dto/expense-metadata.dto";
 import { UpdateExpenseDto } from "./dto/update-expense.dto";
@@ -38,7 +43,11 @@ export class ExpenseService {
     if (this.isPrivileged(user)) {
       return {};
     }
-    return { trip: { participants: { some: { user: { some: { email: user.email } } } } } };
+    return {
+      trip: {
+        participants: { some: { user: { some: { email: user.email } } } },
+      },
+    };
   }
 
   private async resolveMoney(
@@ -60,41 +69,89 @@ export class ExpenseService {
   }
 
   async create(createExpenseDto: CreateExpenseDto, user: UserMetadata) {
+    if (createExpenseDto.idempotencyKey !== undefined) {
+      const existing = await this.findByIdempotencyKey(
+        createExpenseDto.idempotencyKey,
+        user,
+      );
+      if (existing !== null) {
+        return existing;
+      }
+    }
     if (createExpenseDto.tripId === undefined) {
       if (!this.isPrivileged(user)) {
         throw new ForbiddenException("Expense must belong to a trip");
       }
     } else {
       await this.ownership.assertTripMember(user, createExpenseDto.tripId);
+      await this.ownership.assertTripOpen(user, createExpenseDto.tripId);
+    }
+    if (createExpenseDto.participantId !== undefined) {
+      await this.ownership.assertParticipantsAccessible(user, [
+        createExpenseDto.participantId,
+      ]);
     }
     const money = await this.resolveMoney(
       createExpenseDto.amount,
       createExpenseDto.currency,
     );
-    const expense = await this.database.expense.create({
-      data: {
-        title: createExpenseDto.title,
-        category: createExpenseDto.category,
-        recipientName: createExpenseDto.recipientName,
-        recipientIban: createExpenseDto.recipientIban,
-        quantity: createExpenseDto.quantity,
-        currency: createExpenseDto.currency,
-        amount: createExpenseDto.amount,
-        amountPLN: money.amountPLN,
-        exchangeRate: money.exchangeRate,
-        budgetLeft: createExpenseDto.budgetLeft,
-        note: createExpenseDto.note,
-        participantId: createExpenseDto.participantId,
-        tripId: createExpenseDto.tripId,
-      },
-    });
+    let expense: Expense;
+    try {
+      expense = await this.database.expense.create({
+        data: {
+          title: createExpenseDto.title,
+          category: createExpenseDto.category,
+          recipientName: createExpenseDto.recipientName,
+          recipientIban: createExpenseDto.recipientIban,
+          quantity: createExpenseDto.quantity,
+          currency: createExpenseDto.currency,
+          amount: createExpenseDto.amount,
+          amountPLN: money.amountPLN,
+          exchangeRate: money.exchangeRate,
+          budgetLeft: createExpenseDto.budgetLeft,
+          note: createExpenseDto.note,
+          participantId: createExpenseDto.participantId,
+          tripId: createExpenseDto.tripId,
+          idempotencyKey: createExpenseDto.idempotencyKey,
+          createdBy: user.email,
+        },
+      });
+    } catch (error) {
+      // A concurrent request with the same idempotency key won the race.
+      if (
+        createExpenseDto.idempotencyKey !== undefined &&
+        isUniqueConstraintError(error)
+      ) {
+        const existing = await this.findByIdempotencyKey(
+          createExpenseDto.idempotencyKey,
+          user,
+        );
+        if (existing !== null) {
+          return existing;
+        }
+      }
+      throw error;
+    }
 
     try {
       await this.notifyNewExpense(expense);
-    } catch {
-    }
+    } catch {}
 
     return this.transformExpense(expense);
+  }
+
+  private async findByIdempotencyKey(
+    idempotencyKey: string,
+    user: UserMetadata,
+  ): Promise<ExpenseMetadata | null> {
+    const existing = await this.database.expense.findUnique({
+      where: { idempotencyKey },
+    });
+    if (existing === null) {
+      return null;
+    }
+    await this.assertExpenseAccess(user, existing);
+    return await this.addCurrencyInfo(this.transformExpense(existing));
   }
 
   private async notifyNewExpense(expense: Expense): Promise<void> {
@@ -121,7 +178,9 @@ export class ExpenseService {
     const payerEmails = new Set(payer?.user.map((account) => account.email));
     const amountText = `${expense.amount?.toString() ?? "?"} ${expense.currency}`;
     const recipients = trip.participants
-      .flatMap((participant) => participant.user.map((account) => account.email))
+      .flatMap((participant) =>
+        participant.user.map((account) => account.email),
+      )
       .filter((email) => !payerEmails.has(email));
 
     await Promise.all(
@@ -177,6 +236,24 @@ export class ExpenseService {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
     await this.assertExpenseAccess(user, expense);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: expense.createdBy,
+      tripId: expense.tripId,
+    });
+    if (expense.tripId !== null) {
+      await this.ownership.assertTripOpen(user, expense.tripId);
+    }
+    if (
+      updateExpenseDto.tripId !== undefined &&
+      updateExpenseDto.tripId !== expense.tripId
+    ) {
+      throw new ForbiddenException("Cannot move an expense to another trip");
+    }
+    if (updateExpenseDto.participantId !== undefined) {
+      await this.ownership.assertParticipantsAccessible(user, [
+        updateExpenseDto.participantId,
+      ]);
+    }
     let money: { exchangeRate?: Decimal | null; amountPLN?: Decimal | null } =
       {};
     if (
@@ -188,9 +265,14 @@ export class ExpenseService {
         updateExpenseDto.currency ?? expense.currency,
       );
     }
+    const {
+      tripId: _tripId,
+      idempotencyKey: _key,
+      ...updateData
+    } = updateExpenseDto;
     const updated = await this.database.expense.update({
       where: { id },
-      data: { ...updateExpenseDto, ...money },
+      data: { ...updateData, ...money },
     });
     return await this.addCurrencyInfo(this.transformExpense(updated));
   }
@@ -201,6 +283,13 @@ export class ExpenseService {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
     await this.assertExpenseAccess(user, expense);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: expense.createdBy,
+      tripId: expense.tripId,
+    });
+    if (expense.tripId !== null) {
+      await this.ownership.assertTripOpen(user, expense.tripId);
+    }
     const deleted = await this.database.expense.delete({ where: { id } });
     return this.transformExpense(deleted);
   }
@@ -257,8 +346,7 @@ export class ExpenseService {
       participantId: expense.participantId,
       tripId: expense.tripId,
       activityId: expense.activityId,
-      amountInPLN:
-        expense.amountPLN == null ? null : Number(expense.amountPLN),
+      amountInPLN: expense.amountPLN == null ? null : Number(expense.amountPLN),
       exchangeRate:
         expense.exchangeRate == null ? undefined : Number(expense.exchangeRate),
     };

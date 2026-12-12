@@ -1,3 +1,5 @@
+import type { Request as ExpressRequest, Response } from "express";
+
 import {
   Body,
   Controller,
@@ -10,15 +12,14 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
-import type { Response } from "express";
 
-import { Public } from "./public.decorator";
 import { AuthService } from "./auth.service";
 import {
   REFRESH_COOKIE,
   clearAuthCookies,
   parseCookie,
   setAuthCookies,
+  tokenFromRequest,
 } from "./cookies";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
@@ -27,6 +28,7 @@ import { RegisterDto } from "./dto/register.dto";
 import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { ResponseDto } from "./dto/response.dto";
 import { VerifyEmailDto } from "./dto/verify-email.dto";
+import { Public } from "./public.decorator";
 
 @ApiTags("auth")
 @Controller("auth")
@@ -50,11 +52,13 @@ export class AuthController {
   })
   async signIn(
     @Body() loginDto: LoginDto,
+    @Request() request: ExpressRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ResponseDto> {
     const tokens = await this.authService.signIn(
       loginDto.email,
       loginDto.password,
+      request.ip,
     );
     setAuthCookies(response, tokens);
     return tokens;
@@ -69,19 +73,14 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: "Account created; a verification email has been queued",
+    description:
+      "Same response whether or not the email already exists (anti-enumeration)",
   })
   @ApiResponse({
     status: 400,
     description: "Invalid data or validation failed",
   })
-  @ApiResponse({
-    status: 409,
-    description: "Account already exists",
-  })
-  async signUp(
-    @Body() registerDto: RegisterDto,
-  ): Promise<{ message: string }> {
+  async signUp(@Body() registerDto: RegisterDto): Promise<{ message: string }> {
     return this.authService.signUp(
       registerDto.email,
       registerDto.username,
@@ -126,7 +125,15 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Clear the session cookies" })
   @ApiResponse({ status: 200, description: "Logged out" })
-  logout(@Res({ passthrough: true }) response: Response): { message: string } {
+  async logout(
+    @Request() request: ExpressRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ message: string }> {
+    await this.authService.revokeSession(
+      tokenFromRequest(request),
+      parseCookie(request.headers.cookie, REFRESH_COOKIE),
+      request.ip,
+    );
     clearAuthCookies(response);
     return { message: "Logged out" };
   }
@@ -155,7 +162,9 @@ export class AuthController {
     @Body() forgotPasswordDto: ForgotPasswordDto,
   ): Promise<{ message: string }> {
     await this.authService.resendVerification(forgotPasswordDto.email);
-    return { message: "If the account exists, a verification email has been sent." };
+    return {
+      message: "If the account exists, a verification email has been sent.",
+    };
   }
 
   @Public()

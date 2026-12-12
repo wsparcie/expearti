@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { useAuth } from '../../components/contexts/AuthContext'
 import { ErrorBanner, LoadingState } from '../../components/ui/states'
+import { safeRedirect } from '../../lib/utils'
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
 
 export default function Login() {
@@ -18,8 +19,7 @@ export default function Login() {
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      const redirectPath =
-        typeof redirect === 'string' ? redirect : '/dashboard'
+      const redirectPath = safeRedirect(redirect)
       void router.replace(redirectPath)
     }
   }, [isAuthenticated, loading, router, redirect])

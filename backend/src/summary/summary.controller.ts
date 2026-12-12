@@ -1,4 +1,5 @@
 import { Role } from "@prisma/client";
+import type { Response } from "express";
 
 import {
   Controller,
@@ -20,7 +21,6 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
-import type { Response } from "express";
 
 import { AuthGuard } from "../auth/auth.guard";
 import { Roles } from "../auth/roles/role.decorator";
@@ -34,7 +34,8 @@ import { SummaryService } from "./summary.service";
 
 function csvCell(value: string | number): string {
   const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const cell = /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  return /^[=+\-@\t\r]/.test(text) ? `'${cell}` : cell;
 }
 
 @ApiTags("summary")
@@ -96,9 +97,7 @@ export class SummaryController {
       `attachment; filename="trip-${id.toString()}-settlement.csv"`,
     );
 
-    const lines: string[] = [];
-    lines.push("Per person");
-    lines.push("Participant,Total spent,Expenses");
+    const lines: string[] = ["Per person", "Participant,Total spent,Expenses"];
     for (const person of summary.participantExpenses) {
       lines.push(
         [
@@ -108,9 +107,7 @@ export class SummaryController {
         ].join(","),
       );
     }
-    lines.push("");
-    lines.push("Settlement (who pays whom)");
-    lines.push("From,To,Amount");
+    lines.push("", "Settlement (who pays whom)", "From,To,Amount");
     for (const payment of summary.paymentSummary) {
       lines.push(
         [

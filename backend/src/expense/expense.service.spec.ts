@@ -1,15 +1,16 @@
 import { ExpenseCategory, Role } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 
+import { ForbiddenException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
 import { OwnershipService } from "../auth/ownership.service";
-import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyExpenseService } from "../currency/currency-expense.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import type { UserMetadata } from "../user/dto/user-metadata.dto";
 import type { CreateExpenseDto } from "./dto/create-expense.dto";
 import type { UpdateExpenseDto } from "./dto/update-expense.dto";
 import { ExpenseService } from "./expense.service";
@@ -34,6 +35,10 @@ const mockCurrencyExpenseService: Partial<CurrencyExpenseService> = {
 const mockOwnershipService = {
   assertTripMember: jest.fn(),
   assertTripOwner: jest.fn(),
+  assertTripOpen: jest.fn(),
+  assertCanModifyRecord: jest.fn(),
+  assertParticipantsAccessible: jest.fn(),
+  assertExpensesAccessible: jest.fn(),
 };
 
 const mockEmailQueue = { addAuthEmailJob: jest.fn() };
@@ -253,7 +258,26 @@ describe("ExpenseService", () => {
         }),
       });
       expect(result).toHaveProperty("id", 1);
-      expect(result).toHaveProperty("title", "Zaktualizowany spektakl w teatrze");
+      expect(result).toHaveProperty(
+        "title",
+        "Zaktualizowany spektakl w teatrze",
+      );
+    });
+
+    it("should reject moving an expense to another trip", async () => {
+      const regularUser: UserMetadata = {
+        ...adminUser,
+        email: "user@imejl.pl",
+        role: Role.USER,
+      };
+      mockDatabaseService.expense.findUnique.mockResolvedValue({
+        ...baseExpense,
+        tripId: 1,
+      });
+      await expect(
+        service.update(1, regularUser, { tripId: 2 } as UpdateExpenseDto),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockDatabaseService.expense.update).not.toHaveBeenCalled();
     });
   });
 

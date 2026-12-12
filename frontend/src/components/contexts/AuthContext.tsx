@@ -15,6 +15,7 @@ import {
   
 } from '@/lib/api'
 import type {LoginDto, RegisterDto, UpdateUserDto} from '@/lib/api';
+import { safeRedirect } from '@/lib/utils'
 
 export interface User {
   email: string
@@ -96,10 +97,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           isArchived: false,
         })
       }
-      const redirectPath =
-        typeof router.query.redirect === 'string'
-          ? router.query.redirect
-          : '/dashboard'
+      const redirectPath = safeRedirect(router.query.redirect)
       void router.replace(redirectPath)
     } catch (error: unknown) {
       console.error('Login failed:', error)

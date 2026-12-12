@@ -1,11 +1,16 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
-import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { CurrencyService } from "../currency/currency.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { UserMetadata } from "../user/dto/user-metadata.dto";
 import { TripSummaryData } from "./dto/summary-create.dto";
 import {
   TripCloseResponseDto,
@@ -47,6 +52,11 @@ export class SummaryService {
     if (trip === null) {
       throw new NotFoundException(
         `Trip with ID ${tripId.toString()} not found`,
+      );
+    }
+    if (trip.isArchived) {
+      throw new BadRequestException(
+        `Trip "${trip.title}" has already been closed`,
       );
     }
     const summary = await this.calculateTripSummary(trip);
@@ -138,10 +148,7 @@ export class SummaryService {
     }
     const amount = expense.amount == null ? 0 : Number(expense.amount);
     try {
-      return await this.currencyService.convertToPLN(
-        amount,
-        expense.currency,
-      );
+      return await this.currencyService.convertToPLN(amount, expense.currency);
     } catch (error) {
       this.logger.error(
         `Currency conversion failed for ${expense.currency}`,

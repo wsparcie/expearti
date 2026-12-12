@@ -6,6 +6,7 @@ import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
+import { AuditService } from "../audit/audit.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import type { UserMetadata } from "../user/dto/user-metadata.dto";
@@ -35,6 +36,7 @@ const userWithPassword = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   emailVerified: true,
+  tokenVersion: 0,
 };
 
 describe("AuthService", () => {
@@ -44,6 +46,7 @@ describe("AuthService", () => {
   const mockJwtService = {
     signAsync: jest.fn(),
     verifyAsync: jest.fn(),
+    decode: jest.fn(() => ({ exp: Math.floor(Date.now() / 1000) + 3600 })),
   };
 
   const mockUserService = {
@@ -53,6 +56,7 @@ describe("AuthService", () => {
     recordSuccessfulLogin: jest.fn(),
     setFailedLoginAttempts: jest.fn(),
     lockAccount: jest.fn(),
+    bumpTokenVersion: jest.fn(),
   };
 
   const mockDatabase = {
@@ -60,6 +64,12 @@ describe("AuthService", () => {
       create: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+    },
+    refreshToken: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
     },
     user: {
       update: jest.fn(),
@@ -89,6 +99,10 @@ describe("AuthService", () => {
         {
           provide: EmailQueueService,
           useValue: mockEmailQueue,
+        },
+        {
+          provide: AuditService,
+          useValue: { record: jest.fn() },
         },
       ],
     }).compile();
@@ -207,8 +221,9 @@ describe("AuthService", () => {
         email: "test@imejl.pl",
         role: Role.USER,
         type: "access",
+        version: 0,
       });
-      mockUserService.findOneMetadata.mockResolvedValue(userMetadata);
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
 
       const result = await service.validateToken("valid-access-token");
 
@@ -216,11 +231,28 @@ describe("AuthService", () => {
       expect(jwtService.verifyAsync).toHaveBeenCalledWith("valid-access-token");
     });
 
+    it("should reject a token whose version no longer matches", async () => {
+      mockJwtService.verifyAsync.mockResolvedValue({
+        email: "test@imejl.pl",
+        role: Role.USER,
+        type: "access",
+        version: 1,
+      });
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        tokenVersion: 0,
+      });
+      await expect(service.validateToken("stale-token")).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
     it("should reject a refresh token", async () => {
       mockJwtService.verifyAsync.mockResolvedValue({
         email: "test@imejl.pl",
         role: Role.USER,
         type: "refresh",
+        version: 0,
       });
       await expect(service.validateToken("refresh-token")).rejects.toThrow(
         UnauthorizedException,
@@ -236,13 +268,20 @@ describe("AuthService", () => {
   });
 
   describe("refresh", () => {
-    it("should issue a new token pair for a valid refresh token", async () => {
+    it("should rotate and issue a new token pair for a valid refresh token", async () => {
       mockJwtService.verifyAsync.mockResolvedValue({
         email: "test@imejl.pl",
         role: Role.USER,
         type: "refresh",
+        version: 0,
       });
-      mockUserService.findOneMetadata.mockResolvedValue(userMetadata);
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      mockDatabase.refreshToken.findUnique.mockResolvedValue({
+        id: "rt1",
+        family: "fam-1",
+        usedAt: null,
+        revokedAt: null,
+      });
       mockJwtService.signAsync
         .mockResolvedValueOnce("new-access-token")
         .mockResolvedValueOnce("new-refresh-token");
@@ -253,6 +292,56 @@ describe("AuthService", () => {
         token: "new-access-token",
         refreshToken: "new-refresh-token",
       });
+      expect(mockDatabase.refreshToken.update).toHaveBeenCalledWith({
+        where: { id: "rt1" },
+        data: { usedAt: expect.any(Date) },
+      });
+      expect(mockDatabase.refreshToken.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ family: "fam-1" }),
+      });
+    });
+
+    it("should reject a refresh token whose version no longer matches", async () => {
+      mockJwtService.verifyAsync.mockResolvedValue({
+        email: "test@imejl.pl",
+        role: Role.USER,
+        type: "refresh",
+        version: 1,
+      });
+      mockUserService.findOne.mockResolvedValue({
+        ...userWithPassword,
+        tokenVersion: 0,
+      });
+      await expect(service.refresh("stale-refresh-token")).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it("should detect reuse of a rotated token and revoke the family", async () => {
+      mockJwtService.verifyAsync.mockResolvedValue({
+        email: "test@imejl.pl",
+        role: Role.USER,
+        type: "refresh",
+        version: 0,
+      });
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+      mockDatabase.refreshToken.findUnique.mockResolvedValue({
+        id: "rt1",
+        family: "fam-1",
+        usedAt: new Date(),
+        revokedAt: null,
+      });
+
+      await expect(service.refresh("reused-token")).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockDatabase.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: "test@imejl.pl", family: "fam-1", revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+      expect(mockUserService.bumpTokenVersion).toHaveBeenCalledWith(
+        "test@imejl.pl",
+      );
     });
   });
 
@@ -262,16 +351,36 @@ describe("AuthService", () => {
       mockUserService.create.mockResolvedValue(userMetadata);
       mockDatabase.authToken.create.mockResolvedValue({});
 
-      const result = await service.signUp("test@imejl.pl", "testowy", "Haslo123!");
+      const result = await service.signUp(
+        "test@imejl.pl",
+        "testowy",
+        "Haslo123!",
+      );
 
       expect(result).toEqual({ message: expect.any(String) });
       expect(jwtService.signAsync).not.toHaveBeenCalled();
       expect(mockUserService.create).toHaveBeenCalled();
     });
 
+    it("should return the same message and not create a duplicate when the email already exists", async () => {
+      mockUserService.findOne.mockResolvedValue(userWithPassword);
+
+      const result = await service.signUp(
+        "test@imejl.pl",
+        "testowy",
+        "Haslo123!",
+      );
+
+      expect(result).toEqual({ message: expect.any(String) });
+      expect(mockUserService.create).not.toHaveBeenCalled();
+      expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
+    });
+
     it("should not reveal whether an account exists when resending verification", async () => {
       mockUserService.findOne.mockRejectedValue(new Error("not found"));
-      await expect(service.resendVerification("ghost@imejl.pl")).resolves.toBeUndefined();
+      await expect(
+        service.resendVerification("ghost@imejl.pl"),
+      ).resolves.toBeUndefined();
       expect(mockEmailQueue.addAuthEmailJob).not.toHaveBeenCalled();
     });
   });
@@ -330,6 +439,7 @@ describe("AuthService", () => {
           password: "new-hash",
           failedLoginAttempts: 0,
           lockedUntil: null,
+          tokenVersion: { increment: 1 },
         },
       });
     });
