@@ -58,7 +58,22 @@ export class ActivityService {
       );
     }
     return this.database.activity.create({
-      data: createActivityDto,
+      data: {
+        name: createActivityDto.name,
+        category: createActivityDto.category,
+        place: createActivityDto.place,
+        startDate:
+          createActivityDto.startDate === undefined
+            ? undefined
+            : new Date(createActivityDto.startDate),
+        endDate:
+          createActivityDto.endDate === undefined
+            ? undefined
+            : new Date(createActivityDto.endDate),
+        note: createActivityDto.note,
+        tripId: createActivityDto.tripId,
+        createdBy: user.email,
+      },
     });
   }
 
@@ -104,6 +119,10 @@ export class ActivityService {
       throw new NotFoundException(`Activity with id ${String(id)} not found`);
     }
     await this.assertActivityAccess(user, activity);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: activity.createdBy,
+      tripId: activity.tripId,
+    });
     if (activity.tripId !== null) {
       await this.ownership.assertTripOpen(user, activity.tripId);
     }
@@ -146,6 +165,10 @@ export class ActivityService {
       throw new NotFoundException(`Activity with id ${String(id)} not found`);
     }
     await this.assertActivityAccess(user, activity);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: activity.createdBy,
+      tripId: activity.tripId,
+    });
     if (activity.tripId !== null) {
       await this.ownership.assertTripOpen(user, activity.tripId);
     }

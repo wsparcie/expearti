@@ -78,7 +78,9 @@ describe("OwnershipService", () => {
     it("should allow the organizer participant", async () => {
       mockDatabaseService.trip.findFirst.mockResolvedValue({
         id: 1,
-        participants: [{ email: "owner@imejl.pl", role: ParticipantRole.ORGANIZER }],
+        participants: [
+          { email: "owner@imejl.pl", role: ParticipantRole.ORGANIZER },
+        ],
       });
       await expect(
         service.assertTripOwner(makeUser(Role.USER, "owner@imejl.pl"), 1),
@@ -89,6 +91,66 @@ describe("OwnershipService", () => {
       mockDatabaseService.trip.findFirst.mockResolvedValue(null);
       await expect(
         service.assertTripOwner(makeUser(Role.USER, "member@imejl.pl"), 1),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+  describe("assertCanModifyRecord", () => {
+    it("should allow a privileged user without touching the database", async () => {
+      await expect(
+        service.assertCanModifyRecord(makeUser(Role.ADMIN, "admin@imejl.pl"), {
+          createdBy: "someone@imejl.pl",
+          tripId: 1,
+        }),
+      ).resolves.toBeUndefined();
+      expect(mockDatabaseService.trip.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("should allow the creator", async () => {
+      await expect(
+        service.assertCanModifyRecord(makeUser(Role.USER, "a@imejl.pl"), {
+          createdBy: "a@imejl.pl",
+          tripId: 1,
+        }),
+      ).resolves.toBeUndefined();
+      expect(mockDatabaseService.trip.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("should allow a trip organizer to modify another member's record", async () => {
+      mockDatabaseService.trip.findFirst.mockResolvedValue({ id: 1 });
+      await expect(
+        service.assertCanModifyRecord(makeUser(Role.USER, "owner@imejl.pl"), {
+          createdBy: "member@imejl.pl",
+          tripId: 1,
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it("should reject a non-creator, non-organizer trip member", async () => {
+      mockDatabaseService.trip.findFirst.mockResolvedValue(null);
+      await expect(
+        service.assertCanModifyRecord(makeUser(Role.USER, "member@imejl.pl"), {
+          createdBy: "someone@imejl.pl",
+          tripId: 1,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("should keep legacy records (no creator) editable by trip members", async () => {
+      mockDatabaseService.trip.findFirst.mockResolvedValue({ id: 1 });
+      await expect(
+        service.assertCanModifyRecord(makeUser(Role.USER, "member@imejl.pl"), {
+          createdBy: null,
+          tripId: 1,
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it("should reject a legacy record with no trip for a non-privileged user", async () => {
+      await expect(
+        service.assertCanModifyRecord(makeUser(Role.USER, "member@imejl.pl"), {
+          createdBy: null,
+          tripId: null,
+        }),
       ).rejects.toThrow(ForbiddenException);
     });
   });

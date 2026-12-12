@@ -113,6 +113,7 @@ export class ExpenseService {
           participantId: createExpenseDto.participantId,
           tripId: createExpenseDto.tripId,
           idempotencyKey: createExpenseDto.idempotencyKey,
+          createdBy: user.email,
         },
       });
     } catch (error) {
@@ -235,6 +236,10 @@ export class ExpenseService {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
     await this.assertExpenseAccess(user, expense);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: expense.createdBy,
+      tripId: expense.tripId,
+    });
     if (expense.tripId !== null) {
       await this.ownership.assertTripOpen(user, expense.tripId);
     }
@@ -278,6 +283,10 @@ export class ExpenseService {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
     await this.assertExpenseAccess(user, expense);
+    await this.ownership.assertCanModifyRecord(user, {
+      createdBy: expense.createdBy,
+      tripId: expense.tripId,
+    });
     if (expense.tripId !== null) {
       await this.ownership.assertTripOpen(user, expense.tripId);
     }
