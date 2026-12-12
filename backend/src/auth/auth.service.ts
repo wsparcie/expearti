@@ -4,7 +4,6 @@ import { createHash, randomBytes } from "node:crypto";
 
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -270,14 +269,15 @@ export class AuthService {
     password: string,
     note?: string,
   ): Promise<{ message: string }> {
+    // Return the same response whether or not the email is already registered,
+    // so registration cannot be used to enumerate accounts.
+    const message =
+      "Registration successful. Check your email to verify your account.";
     const existingUser = await this.userService
       .findOne(email)
       .catch(() => null);
     if (existingUser != null) {
-      if (existingUser.isArchived) {
-        throw new ConflictException("User with this email is archived");
-      }
-      throw new ConflictException("User with this email exists");
+      return { message };
     }
     const createUserDto: CreateUserDto = {
       email,
@@ -289,10 +289,7 @@ export class AuthService {
     try {
       await this.sendEmailVerification(email);
     } catch {}
-    return {
-      message:
-        "Registration successful. Check your email to verify your account.",
-    };
+    return { message };
   }
 
   private hashToken(token: string): string {
