@@ -314,7 +314,7 @@ export default function Register() {
             <p className="text-sm text-gray-600">
               Already have an account?{' '}
               <Link
-                href="/login"
+                href="/auth/login"
                 className="font-medium text-indigo-600 hover:text-indigo-500 transition-colors"
               >
                 Sign in here
