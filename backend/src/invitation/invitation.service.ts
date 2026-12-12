@@ -28,7 +28,7 @@ export class InvitationService {
   }
 
   private appUrl(): string {
-    return process.env.APP_URL ?? "http://localhost:5173";
+    return process.env.APP_URL ?? "http://localhost:5002";
   }
 
   async create(tripId: number, user: UserMetadata, dto: CreateInvitationDto) {

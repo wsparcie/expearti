@@ -338,7 +338,7 @@ export class AuthService {
       AuthTokenType.EMAIL_VERIFICATION,
       EMAIL_VERIFICATION_TTL_MS,
     );
-    const link = `${process.env.APP_URL ?? "http://localhost:5173"}/auth/verify-email?token=${token}`;
+    const link = `${process.env.APP_URL ?? "http://localhost:5002"}/auth/verify-email?token=${token}`;
     await this.emailQueue.addAuthEmailJob({
       to: email,
       subject: "Verify your email",
@@ -379,7 +379,7 @@ export class AuthService {
       AuthTokenType.PASSWORD_RESET,
       PASSWORD_RESET_TTL_MS,
     );
-    const link = `${process.env.APP_URL ?? "http://localhost:5173"}/auth/reset-password?token=${token}`;
+    const link = `${process.env.APP_URL ?? "http://localhost:5002"}/auth/reset-password?token=${token}`;
     await this.emailQueue.addAuthEmailJob({
       to: email,
       subject: "Reset your password",
