@@ -118,4 +118,30 @@ describe("SummaryService", () => {
     expect(result.totalExpenses).toBe(200);
     expect(result.paymentSummary).toEqual([]);
   });
+
+  it("keeps the settlement conserving when an expense belongs to a removed participant", async () => {
+    // Participant 2 (the payer of the 50 PLN expense) is no longer on the
+    // roster. The settlement must not book that expense into totalExpenses while
+    // crediting it to nobody: totalExpenses has to equal the sum of the
+    // remaining participants' totalSpent.
+    mockDatabase.trip.findUnique.mockResolvedValue({
+      ...trip,
+      participants: [trip.participants[0]],
+      expenses: [
+        { id: 1, amount: 100, amountPLN: 300, currency: "EUR", participantId: 1 },
+        { id: 2, amount: 50, amountPLN: 50, currency: "PLN", participantId: 2 },
+      ],
+    });
+
+    const result = await service.calculateSummary(1, user);
+
+    const attributed = result.participantExpenses.reduce(
+      (sum, participant) => sum + participant.totalSpent,
+      0,
+    );
+    expect(result.totalExpenses).toBe(300);
+    expect(result.totalExpenses).toBe(attributed);
+    expect(result.expensesByCurrency).toEqual({ EUR: 100 });
+    expect(result.paymentSummary).toEqual([]);
+  });
 });
