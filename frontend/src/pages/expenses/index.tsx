@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Plus, Edit, Trash2, Receipt, Loader2, X } from 'lucide-react'
-import { formatDate, formatCurrency } from '@/lib/utils'
+import { formatDate, formatCurrency, newIdempotencyKey } from '@/lib/utils'
 
 function errorMessage(error: unknown): string {
   const message = (error as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message
@@ -36,6 +36,7 @@ export default function ExpensesPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(newIdempotencyKey)
   const [formData, setFormData] = useState<CreateExpenseDto>({
     title: '',
     amount: 0,
@@ -121,6 +122,7 @@ export default function ExpensesPage() {
 
   const resetForm = () => {
     setFormError(null)
+    setIdempotencyKey(newIdempotencyKey())
     setFormData({
       title: '',
       amount: 0,
@@ -160,7 +162,7 @@ export default function ExpensesPage() {
     if (editingId) {
       updateMutation.mutate({ id: editingId, data: submitData })
     } else {
-      createMutation.mutate(submitData)
+      createMutation.mutate({ ...submitData, idempotencyKey })
     }
   }
 

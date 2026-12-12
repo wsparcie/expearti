@@ -1,6 +1,7 @@
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 
+import { AuditService } from "../audit/audit.service";
 import { DatabaseController } from "./database.controller";
 import { DatabaseService } from "./database.service";
 
@@ -26,6 +27,10 @@ describe("DatabaseController", () => {
         {
           provide: DatabaseService,
           useValue: {},
+        },
+        {
+          provide: AuditService,
+          useValue: { record: jest.fn() },
         },
       ],
     }).compile();

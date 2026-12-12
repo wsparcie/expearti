@@ -187,6 +187,7 @@ export interface CreateExpenseDto {
   note?: string
   participantId?: number
   tripId?: number
+  idempotencyKey?: string
 }
 
 export interface CreateActivityDto {

@@ -37,6 +37,7 @@ export class ActivityService {
       }
     } else {
       await this.ownership.assertTripMember(user, createActivityDto.tripId);
+      await this.ownership.assertTripOpen(user, createActivityDto.tripId);
     }
     if (
       createActivityDto.participantsIds !== undefined &&
@@ -103,6 +104,9 @@ export class ActivityService {
       throw new NotFoundException(`Activity with id ${String(id)} not found`);
     }
     await this.assertActivityAccess(user, activity);
+    if (activity.tripId !== null) {
+      await this.ownership.assertTripOpen(user, activity.tripId);
+    }
     if (
       updateActivityDto.tripId !== undefined &&
       updateActivityDto.tripId !== activity.tripId
@@ -142,6 +146,9 @@ export class ActivityService {
       throw new NotFoundException(`Activity with id ${String(id)} not found`);
     }
     await this.assertActivityAccess(user, activity);
+    if (activity.tripId !== null) {
+      await this.ownership.assertTripOpen(user, activity.tripId);
+    }
     return this.database.activity.delete({ where: { id } });
   }
 

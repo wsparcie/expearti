@@ -1,3 +1,5 @@
+import type { Request, Response } from "express";
+
 import {
   ArgumentsHost,
   Catch,
@@ -6,7 +8,6 @@ import {
   HttpStatus,
   Logger,
 } from "@nestjs/common";
-import type { Request, Response } from "express";
 
 interface ErrorBody {
   statusCode: number;
@@ -72,14 +73,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private clientIp(request: Request): string {
-    const cf = request.headers["cf-connecting-ip"];
-    if (typeof cf === "string" && cf.length > 0) {
-      return cf;
-    }
-    const forwarded = request.headers["x-forwarded-for"];
-    if (typeof forwarded === "string" && forwarded.length > 0) {
-      return forwarded.split(",")[0]?.trim() ?? "unknown";
-    }
+    // Use Express's resolved client IP (respects the `trust proxy` setting)
+    // instead of trusting raw cf-connecting-ip / x-forwarded-for headers, which
+    // a client can spoof when it reaches the origin directly.
     return request.ip ?? "unknown";
   }
 }

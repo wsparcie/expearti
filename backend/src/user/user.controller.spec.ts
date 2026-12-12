@@ -158,9 +158,21 @@ describe("UserController", () => {
   describe("remove", () => {
     it("should call service remove method", async () => {
       mockUserService.remove.mockResolvedValue(null);
-      await controller.remove("uzytkownik@imejl.pl");
+      const request = {
+        user: {
+          email: "admin@example.com",
+          role: Role.ADMIN,
+          username: null,
+          note: null,
+          updatedAt: new Date(),
+          createdAt: new Date(),
+          isArchived: false,
+        },
+      };
+      await controller.remove("uzytkownik@imejl.pl", request);
       expect(mockUserService.remove).toHaveBeenCalledWith(
         "uzytkownik@imejl.pl",
+        request.user,
       );
     });
   });
@@ -183,7 +195,7 @@ describe("UserController", () => {
       const result = await controller.archive("test@example.com", request);
       expect(mockUserService.archive).toHaveBeenCalledWith(
         "test@example.com",
-        Role.ADMIN,
+        request.user,
       );
       expect(result).toBe(mockResult);
     });
@@ -207,7 +219,7 @@ describe("UserController", () => {
       const result = await controller.dearchive("test@example.com", request);
       expect(mockUserService.dearchive).toHaveBeenCalledWith(
         "test@example.com",
-        Role.ADMIN,
+        request.user,
       );
       expect(result).toBe(mockResult);
     });
