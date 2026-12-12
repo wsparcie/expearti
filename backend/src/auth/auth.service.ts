@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 
+import { AuditService } from "../audit/audit.service";
 import { DatabaseService } from "../database/database.service";
 import { EmailQueueService } from "../email/email-queue.service";
 import { CreateUserDto } from "../user/dto/create-user.dto";
@@ -34,6 +35,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly database: DatabaseService,
     private readonly emailQueue: EmailQueueService,
+    private readonly audit: AuditService,
   ) {}
 
   private get accessExpiresIn(): string {
@@ -48,6 +50,7 @@ export class AuthService {
     email: string,
     role: Role,
     version: number,
+    family?: string,
   ): Promise<ResponseDto> {
     const [token, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
@@ -59,7 +62,49 @@ export class AuthService {
         { subject: email, expiresIn: this.refreshExpiresIn },
       ),
     ]);
+    await this.storeRefreshToken(refreshToken, email, family);
     return { token, refreshToken };
+  }
+
+  /**
+   * Persists a hashed record of an issued refresh token so the token can be
+   * rotated on every use and re-use can be detected. `family` groups a chain
+   * of rotations so the whole chain can be revoked on suspected theft.
+   */
+  private async storeRefreshToken(
+    refreshToken: string,
+    email: string,
+    family?: string,
+  ): Promise<void> {
+    const exp = this.jwtService.decode<{ exp?: number } | null>(
+      refreshToken,
+    )?.exp;
+    const expiresAt =
+      exp === undefined
+        ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        : new Date(exp * 1000);
+    await this.database.refreshToken.create({
+      data: {
+        tokenHash: this.hashToken(refreshToken),
+        family: family ?? randomBytes(16).toString("hex"),
+        expiresAt,
+        userId: email,
+      },
+    });
+  }
+
+  private async revokeRefreshTokens(
+    email: string,
+    family?: string,
+  ): Promise<void> {
+    await this.database.refreshToken.updateMany({
+      where: {
+        userId: email,
+        ...(family !== undefined && { family }),
+        revokedAt: null,
+      },
+      data: { revokedAt: new Date() },
+    });
   }
 
   async validateToken(token: string): Promise<UserMetadata> {
@@ -77,7 +122,32 @@ export class AuthService {
     if (user.tokenVersion !== payload.version) {
       throw new UnauthorizedException("Invalid or expired token");
     }
-    return this.generateTokens(user.email, user.role, user.tokenVersion);
+    const record = await this.database.refreshToken.findUnique({
+      where: { tokenHash: this.hashToken(refreshToken) },
+    });
+    if (record === null) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    if (record.revokedAt !== null) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    if (record.usedAt !== null) {
+      // A rotated token was presented again: treat it as theft, revoke the
+      // whole rotation chain and every session for the account.
+      await this.revokeRefreshTokens(user.email, record.family);
+      await this.userService.bumpTokenVersion(user.email);
+      throw new UnauthorizedException("Refresh token reuse detected");
+    }
+    await this.database.refreshToken.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    });
+    return this.generateTokens(
+      user.email,
+      user.role,
+      user.tokenVersion,
+      record.family,
+    );
   }
 
   private async verify(
@@ -109,13 +179,33 @@ export class AuthService {
     return user;
   }
 
-  async signIn(email: string, password: string): Promise<ResponseDto> {
-    const user = await this.findActiveUser(email);
+  async signIn(
+    email: string,
+    password: string,
+    ip?: string,
+  ): Promise<ResponseDto> {
+    let user: User;
+    try {
+      user = await this.findActiveUser(email);
+    } catch (error) {
+      await this.audit.record({
+        action: "auth.login.failure",
+        actor: email,
+        ip: ip ?? null,
+        metadata: { reason: "unknown_or_archived" },
+      });
+      throw error;
+    }
     const now = new Date();
     if (
       user.lockedUntil !== null &&
       user.lockedUntil.getTime() > now.getTime()
     ) {
+      await this.audit.record({
+        action: "auth.login.locked",
+        actor: user.email,
+        ip: ip ?? null,
+      });
       throw new UnauthorizedException();
     }
     let passwordMatches: boolean;
@@ -126,14 +216,31 @@ export class AuthService {
     }
     if (!passwordMatches) {
       await this.registerFailedLogin(user, now);
+      await this.audit.record({
+        action: "auth.login.failure",
+        actor: user.email,
+        ip: ip ?? null,
+        metadata: { reason: "bad_password" },
+      });
       throw new UnauthorizedException();
     }
     if (!user.emailVerified) {
+      await this.audit.record({
+        action: "auth.login.failure",
+        actor: user.email,
+        ip: ip ?? null,
+        metadata: { reason: "email_unverified" },
+      });
       throw new UnauthorizedException(
         "Email not verified. Check your inbox for a verification link.",
       );
     }
     await this.userService.recordSuccessfulLogin(user.email);
+    await this.audit.record({
+      action: "auth.login.success",
+      actor: user.email,
+      ip: ip ?? null,
+    });
     return this.generateTokens(user.email, user.role, user.tokenVersion);
   }
 
@@ -259,6 +366,10 @@ export class AuthService {
       where: { email: record.userId },
       data: { emailVerified: true },
     });
+    await this.audit.record({
+      action: "auth.email.verified",
+      actor: record.userId,
+    });
   }
 
   async requestPasswordReset(email: string): Promise<void> {
@@ -290,6 +401,11 @@ export class AuthService {
         tokenVersion: { increment: 1 },
       },
     });
+    await this.revokeRefreshTokens(record.userId);
+    await this.audit.record({
+      action: "auth.password.reset",
+      actor: record.userId,
+    });
   }
 
   /**
@@ -302,6 +418,7 @@ export class AuthService {
   async revokeSession(
     accessToken: string | undefined,
     refreshToken?: string,
+    ip?: string,
   ): Promise<void> {
     const candidates = [
       { token: accessToken, type: "access" as const },
@@ -314,6 +431,12 @@ export class AuthService {
       try {
         const payload = await this.verify(candidate.token, candidate.type);
         await this.userService.bumpTokenVersion(payload.email);
+        await this.revokeRefreshTokens(payload.email);
+        await this.audit.record({
+          action: "auth.logout",
+          actor: payload.email,
+          ip: ip ?? null,
+        });
         return;
       } catch {
         // try the next token type

@@ -52,11 +52,13 @@ export class AuthController {
   })
   async signIn(
     @Body() loginDto: LoginDto,
+    @Request() request: ExpressRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ResponseDto> {
     const tokens = await this.authService.signIn(
       loginDto.email,
       loginDto.password,
+      request.ip,
     );
     setAuthCookies(response, tokens);
     return tokens;
@@ -133,6 +135,7 @@ export class AuthController {
     await this.authService.revokeSession(
       tokenFromRequest(request),
       parseCookie(request.headers.cookie, REFRESH_COOKIE),
+      request.ip,
     );
     clearAuthCookies(response);
     return { message: "Logged out" };
