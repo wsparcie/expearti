@@ -114,6 +114,13 @@ export class UserService {
     });
   }
 
+  async bumpTokenVersion(email: string): Promise<void> {
+    await this.database.user.update({
+      where: { email },
+      data: { tokenVersion: { increment: 1 } },
+    });
+  }
+
   async update(
     email: string,
     updateUserDto: UpdateUserDto,
@@ -143,11 +150,17 @@ export class UserService {
     return userToMetadata(user);
   }
 
-  async archive(email: string): Promise<UserMetadata> {    const existingUser = await this.database.user.findUnique({
+  async archive(email: string, actorRole: Role): Promise<UserMetadata> {
+    const existingUser = await this.database.user.findUnique({
       where: { email },
     });
     if (existingUser == null) {
       throw new NotFoundException(`User ${email} not found`);
+    }
+    if (existingUser.role === Role.ADMIN && actorRole !== Role.ADMIN) {
+      throw new ForbiddenException(
+        "Only administrators can archive administrator accounts",
+      );
     }
     const user = await this.database.user.update({
       where: { email },
@@ -156,12 +169,17 @@ export class UserService {
     return userToMetadata(user);
   }
 
-  async dearchive(email: string): Promise<UserMetadata> {
+  async dearchive(email: string, actorRole: Role): Promise<UserMetadata> {
     const existingUser = await this.database.user.findUnique({
       where: { email },
     });
     if (existingUser === null) {
       throw new NotFoundException(`User ${email} not found`);
+    }
+    if (existingUser.role === Role.ADMIN && actorRole !== Role.ADMIN) {
+      throw new ForbiddenException(
+        "Only administrators can reactivate administrator accounts",
+      );
     }
     const user = await this.database.user.update({
       where: { email },

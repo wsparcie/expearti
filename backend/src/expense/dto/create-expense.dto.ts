@@ -60,6 +60,7 @@ export class CreateExpenseDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsPositive()
   @Type(() => Decimal)
   budgetLeft?: Decimal;
 

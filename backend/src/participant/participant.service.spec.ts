@@ -1,6 +1,6 @@
 import { ParticipantRole, Role } from "@prisma/client";
 
-import { NotFoundException } from "@nestjs/common";
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 
@@ -98,7 +98,7 @@ describe("ParticipantService", () => {
         data: {
           name: "Adam",
           role: ParticipantRole.PARTICIPANT,
-            note: "uczestnik",
+          note: "uczestnik",
           createdBy: adminUser.email,
           trips: {
             connect: [{ id: 1 }],
@@ -226,11 +226,40 @@ describe("ParticipantService", () => {
         where: { id: 1 },
         data: {
           name: "Zaktualizowany Adam",
-            updatedAt: updateParticipantDto.updatedAt,
+          updatedAt: updateParticipantDto.updatedAt,
           isArchived: false,
         },
       });
       expect(result).toEqual(expectedParticipant);
+    });
+
+    it("should reject a non-privileged user changing a participant's role", async () => {
+      mockDatabaseService.participant.findFirst.mockResolvedValue({
+        id: 1,
+        trips: [],
+        expenses: [],
+      });
+      await expect(
+        service.update(1, { role: ParticipantRole.ORGANIZER }, regularUser),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockDatabaseService.participant.update).not.toHaveBeenCalled();
+    });
+
+    it("should allow a privileged user changing a participant's role", async () => {
+      mockDatabaseService.participant.findFirst.mockResolvedValue({
+        id: 1,
+        trips: [],
+        expenses: [],
+      });
+      mockDatabaseService.participant.update.mockResolvedValue({
+        id: 1,
+        role: ParticipantRole.ORGANIZER,
+      });
+      await service.update(1, { role: ParticipantRole.ORGANIZER }, adminUser);
+      expect(mockDatabaseService.participant.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({ role: ParticipantRole.ORGANIZER }),
+      });
     });
 
     it("should update a participant with trips and expenses", async () => {

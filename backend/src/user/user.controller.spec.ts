@@ -74,7 +74,9 @@ describe("UserController", () => {
   });
 
   describe("findOne", () => {
-    const self = { user: { email: "test@example.com", role: Role.USER } } as never;
+    const self = {
+      user: { email: "test@example.com", role: Role.USER },
+    } as never;
     it("returns the user's own metadata", async () => {
       const mockResult = { email: "test@example.com", username: "test" };
       mockUserService.findOneMetadata.mockResolvedValue(mockResult);
@@ -89,10 +91,12 @@ describe("UserController", () => {
     });
     it("returns the same 404 for unknown users when admin", async () => {
       mockUserService.findOneMetadata.mockRejectedValue(new Error("x"));
-      const admin = { user: { email: "a@example.com", role: Role.ADMIN } } as never;
-      await expect(controller.findOne("nope@example.com", admin)).rejects.toThrow(
-        "User not found",
-      );
+      const admin = {
+        user: { email: "a@example.com", role: Role.ADMIN },
+      } as never;
+      await expect(
+        controller.findOne("nope@example.com", admin),
+      ).rejects.toThrow("User not found");
     });
   });
 
@@ -165,8 +169,22 @@ describe("UserController", () => {
     it("should call service archive method", async () => {
       const mockResult = { email: "test@example.com", isArchived: true };
       mockUserService.archive.mockResolvedValue(mockResult);
-      const result = await controller.archive("test@example.com");
-      expect(mockUserService.archive).toHaveBeenCalledWith("test@example.com");
+      const request = {
+        user: {
+          email: "admin@example.com",
+          role: Role.ADMIN,
+          username: null,
+          note: null,
+          updatedAt: new Date(),
+          createdAt: new Date(),
+          isArchived: false,
+        },
+      };
+      const result = await controller.archive("test@example.com", request);
+      expect(mockUserService.archive).toHaveBeenCalledWith(
+        "test@example.com",
+        Role.ADMIN,
+      );
       expect(result).toBe(mockResult);
     });
   });
@@ -175,9 +193,21 @@ describe("UserController", () => {
     it("should call service dearchive method", async () => {
       const mockResult = { email: "test@example.com", isArchived: false };
       mockUserService.dearchive.mockResolvedValue(mockResult);
-      const result = await controller.dearchive("test@example.com");
+      const request = {
+        user: {
+          email: "admin@example.com",
+          role: Role.ADMIN,
+          username: null,
+          note: null,
+          updatedAt: new Date(),
+          createdAt: new Date(),
+          isArchived: false,
+        },
+      };
+      const result = await controller.dearchive("test@example.com", request);
       expect(mockUserService.dearchive).toHaveBeenCalledWith(
         "test@example.com",
+        Role.ADMIN,
       );
       expect(result).toBe(mockResult);
     });

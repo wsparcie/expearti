@@ -1,12 +1,13 @@
-import { ValidationPipe  } from "@nestjs/common";
-import type {INestApplication} from "@nestjs/common";
+import helmet from "helmet";
+
+import { ValidationPipe } from "@nestjs/common";
+import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import helmet from "helmet";
 
-import { AllExceptionsFilter } from "./common/all-exceptions.filter";
 import { AppModule } from "./app.module";
+import { AllExceptionsFilter } from "./common/all-exceptions.filter";
 
 function validateEnvironment(): void {
   if (process.env.NODE_ENV !== "production") {
@@ -94,7 +95,7 @@ async function bootstrap() {
           callback(null, true);
           return;
         }
-        callback(new Error("Not allowed by CORS"), false);
+        callback(null, false);
         return;
       }
 
@@ -111,7 +112,7 @@ async function bootstrap() {
         return;
       }
 
-      callback(new Error("Not allowed by CORS"), false);
+      callback(null, false);
     },
     preflightContinue: false,
     credentials: true,

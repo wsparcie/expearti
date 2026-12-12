@@ -1,6 +1,10 @@
 import { ParticipantRole, Prisma, Role } from "@prisma/client";
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
 import { DatabaseService } from "../database/database.service";
@@ -37,7 +41,9 @@ export class ParticipantService {
         { createdBy: user.email },
         {
           trips: {
-            some: { participants: { some: { user: { some: { email: user.email } } } } },
+            some: {
+              participants: { some: { user: { some: { email: user.email } } } },
+            },
           },
         },
       ],
@@ -57,9 +63,9 @@ export class ParticipantService {
             some: {
               participants: {
                 some: {
-            user: { some: { email: user.email } },
-            role: ParticipantRole.ORGANIZER,
-          },
+                  user: { some: { email: user.email } },
+                  role: ParticipantRole.ORGANIZER,
+                },
               },
             },
           },
@@ -78,12 +84,18 @@ export class ParticipantService {
     return {
       ...(include.trips === true && {
         trips: {
-          where: { participants: { some: { user: { some: { email: user.email } } } } },
+          where: {
+            participants: { some: { user: { some: { email: user.email } } } },
+          },
         },
       }),
       ...(include.expenses === true && {
         expenses: {
-          where: { trip: { participants: { some: { user: { some: { email: user.email } } } } } },
+          where: {
+            trip: {
+              participants: { some: { user: { some: { email: user.email } } } },
+            },
+          },
         },
       }),
     };
@@ -165,7 +177,13 @@ export class ParticipantService {
       );
     }
 
-    const { tripsIds, expensesIds, ...participantData } = updateParticipantDto;
+    const { tripsIds, expensesIds, role, ...participantData } =
+      updateParticipantDto;
+    if (role !== undefined && !this.isPrivileged(user)) {
+      throw new ForbiddenException(
+        "Only administrators can change a participant's role",
+      );
+    }
     if (tripsIds !== undefined) {
       const currentTripIds = new Set(participant.trips.map((trip) => trip.id));
       const nextTripIds = new Set(tripsIds);
@@ -205,6 +223,7 @@ export class ParticipantService {
       where: { id },
       data: {
         ...participantData,
+        ...(role !== undefined && { role }),
         ...(tripsIds !== undefined && {
           trips:
             tripsIds.length > 0
