@@ -14,7 +14,10 @@ export class OwnershipService {
   constructor(private database: DatabaseService) {}
 
   private isPrivileged(user: UserMetadata): boolean {
-    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
+    // Only global admins bypass trip-level ownership. TRIPCOORD is a support
+    // role, not a superuser: a coordinator must still be a member/organizer of
+    // a trip to act on it, otherwise it could read or mutate any tenant's data.
+    return user.role === Role.ADMIN;
   }
 
   async assertTripMember(user: UserMetadata, tripId: number): Promise<void> {

@@ -69,7 +69,16 @@ describe("OwnershipService", () => {
   });
 
   describe("assertTripOwner", () => {
-    it("should allow a trip coordinator", async () => {
+    it("does not let a trip coordinator bypass trip ownership", async () => {
+      mockDatabaseService.trip.findFirst.mockResolvedValue(null);
+      await expect(
+        service.assertTripOwner(makeUser(Role.TRIPCOORD, "coord@imejl.pl"), 1),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockDatabaseService.trip.findFirst).toHaveBeenCalled();
+    });
+
+    it("allows a trip coordinator who is the organizer", async () => {
+      mockDatabaseService.trip.findFirst.mockResolvedValue({ id: 1 });
       await expect(
         service.assertTripOwner(makeUser(Role.TRIPCOORD, "coord@imejl.pl"), 1),
       ).resolves.toBeUndefined();
