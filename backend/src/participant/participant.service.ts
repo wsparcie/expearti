@@ -28,7 +28,7 @@ export class ParticipantService {
   ) {}
 
   private isPrivileged(user: UserMetadata): boolean {
-    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
+    return user.role === Role.ADMIN;
   }
 
   private visibleWhere(user: UserMetadata): Prisma.ParticipantWhereInput {

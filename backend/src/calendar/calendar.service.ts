@@ -16,7 +16,7 @@ export class CalendarService {
   ) {}
 
   private isPrivileged(user: UserMetadata): boolean {
-    return user.role === Role.ADMIN || user.role === Role.TRIPCOORD;
+    return user.role === Role.ADMIN;
   }
 
   private accessibleWhere(user: UserMetadata): Prisma.CalendarEventWhereInput {
