@@ -81,9 +81,11 @@ export class ActivityService {
       throw new NotFoundException(`Activity with id ${String(id)} not found`);
     }
     await this.assertActivityAccess(user, activity);
+    // strip tripId to prevent cross-trip reassignment (#finding-2)
+    const { tripId: _t, ...safeDto } = updateActivityDto;
     return this.database.activity.update({
       where: { id },
-      data: updateActivityDto,
+      data: safeDto,
     });
   }
 

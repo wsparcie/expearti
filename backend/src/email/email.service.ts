@@ -37,10 +37,8 @@ export class EmailService {
         process.env.NODE_ENV === "test"
       ) {
         this.logger.warn(
-          `Email configuration not set up properly or in test mode. Would send email to ${emailData.to}:`,
+          `Email not sent (mail config missing or test mode). Recipient: ${emailData.to}, subject: ${emailData.subject}`,
         );
-        this.logger.log(`Subject: ${emailData.subject}`);
-        this.logger.log(`Content:\n${emailData.text ?? "No content"}`);
         return;
       }
       const mailOptions = {

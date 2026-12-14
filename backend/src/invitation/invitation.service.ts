@@ -105,13 +105,17 @@ export class InvitationService {
       });
     }
 
+    // atomic: only mark ACCEPTED if still PENDING — prevents accept+decline race (#finding-13)
+    const claimed = await this.database.tripInvitation.updateMany({
+      where: { id: invitation.id, status: InvitationStatus.PENDING },
+      data: { status: InvitationStatus.ACCEPTED, acceptedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      throw new BadRequestException("Invalid or used invitation");
+    }
     await this.database.trip.update({
       where: { id: invitation.tripId },
       data: { participants: { connect: { id: participantId } } },
-    });
-    await this.database.tripInvitation.update({
-      where: { id: invitation.id },
-      data: { status: InvitationStatus.ACCEPTED, acceptedAt: new Date() },
     });
 
     return { tripId: invitation.tripId };
@@ -119,10 +123,14 @@ export class InvitationService {
 
   async decline(token: string): Promise<void> {
     const invitation = await this.findPending(token);
-    await this.database.tripInvitation.update({
-      where: { id: invitation.id },
+    // atomic: only mark DECLINED if still PENDING (#finding-13)
+    const claimed = await this.database.tripInvitation.updateMany({
+      where: { id: invitation.id, status: InvitationStatus.PENDING },
       data: { status: InvitationStatus.DECLINED },
     });
+    if (claimed.count === 0) {
+      throw new BadRequestException("Invalid or used invitation");
+    }
   }
 
   async list(tripId: number, user: UserMetadata) {

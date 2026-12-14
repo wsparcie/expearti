@@ -96,10 +96,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           isArchived: false,
         })
       }
-      const redirectPath =
-        typeof router.query.redirect === 'string'
-          ? router.query.redirect
-          : '/dashboard'
+      const raw = typeof router.query.redirect === 'string' ? router.query.redirect : '/dashboard'
+      // only allow same-origin paths to prevent open redirect (#finding-18)
+      const redirectPath = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/dashboard'
       void router.replace(redirectPath)
     } catch (error: unknown) {
       console.error('Login failed:', error)

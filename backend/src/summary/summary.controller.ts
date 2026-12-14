@@ -34,7 +34,9 @@ import { SummaryService } from "./summary.service";
 
 function csvCell(value: string | number): string {
   const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  // prefix formula triggers with a tab to prevent spreadsheet injection (#finding-6)
+  const safe = /^[=+\-@\t]/.test(text) ? `\t${text}` : text;
+  return /[",\n\t]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 @ApiTags("summary")

@@ -1,6 +1,6 @@
 import { ParticipantRole, Prisma, Role } from "@prisma/client";
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
 import { OwnershipService } from "../auth/ownership.service";
 import { DatabaseService } from "../database/database.service";
@@ -124,6 +124,9 @@ export class TripService {
     const trip = await this.database.trip.findUnique({ where: { id } });
     if (trip === null) {
       throw new NotFoundException(`Trip with ID ${id.toString()} not found`);
+    }
+    if (trip.isArchived) {
+      throw new ForbiddenException("Trip is closed and cannot be modified");
     }
 
     const { participantsIds, expensesIds, ...tripData } = updateTripDto;
