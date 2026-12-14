@@ -94,7 +94,7 @@ async function bootstrap() {
           callback(null, true);
           return;
         }
-        callback(new Error("Not allowed by CORS"), false);
+        callback(null, false);
         return;
       }
 
@@ -111,7 +111,7 @@ async function bootstrap() {
         return;
       }
 
-      callback(new Error("Not allowed by CORS"), false);
+      callback(null, false);
     },
     preflightContinue: false,
     credentials: true,

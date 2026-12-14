@@ -3,6 +3,7 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
 } from "class-validator";
 
@@ -21,6 +22,7 @@ export class CreatePaymentDto {
 
   @ApiProperty()
   @IsNumber()
+  @IsPositive()
   originalAmount: number;
 
   @ApiProperty()

@@ -18,8 +18,9 @@ export default function Login() {
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      const redirectPath =
-        typeof redirect === 'string' ? redirect : '/dashboard'
+      const raw = typeof redirect === 'string' ? redirect : '/dashboard'
+      // only allow same-origin paths to prevent open redirect (#finding-18)
+      const redirectPath = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/dashboard'
       void router.replace(redirectPath)
     }
   }, [isAuthenticated, loading, router, redirect])

@@ -177,20 +177,22 @@ export class ExpenseService {
       throw new NotFoundException(`Expense with id ${String(id)} not found`);
     }
     await this.assertExpenseAccess(user, expense);
+    // strip ownership fields to prevent cross-trip reassignment (#finding-2)
+    const { tripId: _t, participantId: _p, ...safeDto } = updateExpenseDto;
     let money: { exchangeRate?: Decimal | null; amountPLN?: Decimal | null } =
       {};
     if (
-      updateExpenseDto.amount !== undefined ||
-      updateExpenseDto.currency !== undefined
+      safeDto.amount !== undefined ||
+      safeDto.currency !== undefined
     ) {
       money = await this.resolveMoney(
-        updateExpenseDto.amount ?? expense.amount,
-        updateExpenseDto.currency ?? expense.currency,
+        safeDto.amount ?? expense.amount,
+        safeDto.currency ?? expense.currency,
       );
     }
     const updated = await this.database.expense.update({
       where: { id },
-      data: { ...updateExpenseDto, ...money },
+      data: { ...safeDto, ...money },
     });
     return await this.addCurrencyInfo(this.transformExpense(updated));
   }

@@ -112,9 +112,11 @@ export class PaymentService {
       throw new NotFoundException(`Payment with id ${id.toString()} not found`);
     }
     await this.assertPaymentAccess(user, payment);
+    // strip ownership fields to prevent cross-trip reassignment (#finding-2)
+    const { tripId: _t, participantId: _p, expenseId: _e, ...safeDto } = updatePaymentDto;
     const updated = await this.databaseService.payment.update({
       where: { id },
-      data: updatePaymentDto,
+      data: safeDto,
     });
     return this.transformPayment(updated);
   }

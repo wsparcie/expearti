@@ -165,7 +165,8 @@ export class ParticipantService {
       );
     }
 
-    const { tripsIds, expensesIds, ...participantData } = updateParticipantDto;
+    // strip role from the update: callers must not self-promote via mass-assignment (#finding-1)
+    const { tripsIds, expensesIds, role: _role, ...participantData } = updateParticipantDto;
     if (tripsIds !== undefined) {
       const currentTripIds = new Set(participant.trips.map((trip) => trip.id));
       const nextTripIds = new Set(tripsIds);
